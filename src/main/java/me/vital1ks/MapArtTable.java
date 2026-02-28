@@ -1,5 +1,9 @@
 package me.vital1ks;
 
+import eu.pb4.polymer.resourcepack.api.PolymerResourcePackUtils;
+import me.vital1ks.block.entity.ModBlockEntities;
+import me.vital1ks.image.MapArtImageService;
+import me.vital1ks.registry.ModBlocks;
 import net.fabricmc.api.ModInitializer;
 
 import org.slf4j.Logger;
@@ -15,10 +19,11 @@ public class MapArtTable implements ModInitializer {
 
 	@Override
 	public void onInitialize() {
-		// This code runs as soon as Minecraft is in a mod-load-ready state.
-		// However, some things (like resources) may still be uninitialized.
-		// Proceed with mild caution.
-
-		LOGGER.info("Hello Fabric world!");
+		PolymerResourcePackUtils.markAsRequired();
+		PolymerResourcePackUtils.addModAssets(MOD_ID);
+		ModBlocks.initialize();
+		ModBlockEntities.initialize();
+		MapArtImageService.initialize();
+		LOGGER.info("MapArtTable initialized");
 	}
 }

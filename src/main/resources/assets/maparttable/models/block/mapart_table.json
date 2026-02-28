@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/cube",
+  "textures": {
+    "up": "maparttable:block/mapart_table_top",
+    "down": "maparttable:block/mapart_table_bottom",
+    "north": "maparttable:block/mapart_table_front",
+    "south": "maparttable:block/mapart_table_side",
+    "east": "maparttable:block/mapart_table_side",
+    "west": "maparttable:block/mapart_table_side",
+    "particle": "maparttable:block/mapart_table_side"
+  }
+}

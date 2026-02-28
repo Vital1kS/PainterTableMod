@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "maparttable:block/mapart_table"
+    }
+  }
+}
