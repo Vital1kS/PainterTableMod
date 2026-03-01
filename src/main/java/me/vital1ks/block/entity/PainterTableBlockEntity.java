@@ -1,6 +1,6 @@
 package me.vital1ks.block.entity;
 
-import me.vital1ks.menu.MapArtTableMenu;
+import me.vital1ks.menu.PainterTableMenu;
 import net.minecraft.core.NonNullList;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.ContainerHelper;
@@ -14,7 +14,7 @@ import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.core.BlockPos;
 
-public class MapArtTableBlockEntity extends BaseContainerBlockEntity {
+public class PainterTableBlockEntity extends BaseContainerBlockEntity {
 	public static final int CONTAINER_SIZE = 10;
 	public static final int CYAN_SLOT = 0;
 	public static final int MAGENTA_SLOT = 1;
@@ -29,13 +29,13 @@ public class MapArtTableBlockEntity extends BaseContainerBlockEntity {
 
 	private NonNullList<ItemStack> items = NonNullList.withSize(CONTAINER_SIZE, ItemStack.EMPTY);
 
-	public MapArtTableBlockEntity(BlockPos pos, BlockState state) {
-		super(ModBlockEntities.MAPART_TABLE, pos, state);
+	public PainterTableBlockEntity(BlockPos pos, BlockState state) {
+		super(ModBlockEntities.PAINTER_TABLE, pos, state);
 	}
 
 	@Override
 	protected Component getDefaultName() {
-		return Component.translatable("container.maparttable.mapart_table");
+		return Component.translatable("container.paintertable.painter_table");
 	}
 
 	@Override
@@ -69,7 +69,7 @@ public class MapArtTableBlockEntity extends BaseContainerBlockEntity {
 
 	@Override
 	protected AbstractContainerMenu createMenu(int syncId, Inventory playerInventory) {
-		return new MapArtTableMenu(syncId, playerInventory, this);
+		return new PainterTableMenu(syncId, playerInventory, this);
 	}
 
 	@Override

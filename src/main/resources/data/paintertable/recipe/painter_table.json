@@ -16,7 +16,7 @@
     "#": "minecraft:map"
   },
   "result": {
-    "id": "maparttable:mapart_table",
+    "id": "paintertable:painter_table",
     "count": 1
   }
 }

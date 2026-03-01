@@ -7,8 +7,8 @@ import eu.pb4.polymer.blocks.api.PolymerBlockResourceUtils;
 import eu.pb4.polymer.blocks.api.PolymerTexturedBlock;
 import eu.pb4.polymer.core.api.utils.PolymerClientDecoded;
 import eu.pb4.polymer.core.api.utils.PolymerKeepModel;
-import me.vital1ks.MapArtTable;
-import me.vital1ks.block.entity.MapArtTableBlockEntity;
+import me.vital1ks.PainterTable;
+import me.vital1ks.block.entity.PainterTableBlockEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.Identifier;
@@ -33,20 +33,20 @@ import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.phys.BlockHitResult;
 import xyz.nucleoid.packettweaker.PacketContext;
 
-public class MapArtTableBlock extends BaseEntityBlock implements PolymerTexturedBlock, PolymerKeepModel, PolymerClientDecoded {
-	public static final MapCodec<MapArtTableBlock> CODEC = simpleCodec(MapArtTableBlock::new);
+public class PainterTableBlock extends BaseEntityBlock implements PolymerTexturedBlock, PolymerKeepModel, PolymerClientDecoded {
+	public static final MapCodec<PainterTableBlock> CODEC = simpleCodec(PainterTableBlock::new);
 	public static final EnumProperty<Direction> FACING = BlockStateProperties.HORIZONTAL_FACING;
 
 	private static final BlockState POLYMER_FALLBACK_STATE = Blocks.CRAFTING_TABLE.defaultBlockState();
 	private static final BlockState POLYMER_BLOCK_STATE = createPolymerBlockState();
 
-	public MapArtTableBlock(Properties settings) {
+	public PainterTableBlock(Properties settings) {
 		super(settings);
 		this.registerDefaultState(this.stateDefinition.any().setValue(FACING, Direction.NORTH));
 	}
 
 	@Override
-	public MapCodec<MapArtTableBlock> codec() {
+	public MapCodec<PainterTableBlock> codec() {
 		return CODEC;
 	}
 
@@ -65,7 +65,7 @@ public class MapArtTableBlock extends BaseEntityBlock implements PolymerTextured
 
 	@Override
 	public BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
-		return new MapArtTableBlockEntity(pos, state);
+		return new PainterTableBlockEntity(pos, state);
 	}
 
 	@Override
@@ -98,9 +98,9 @@ public class MapArtTableBlock extends BaseEntityBlock implements PolymerTextured
 	public void destroy(LevelAccessor level, BlockPos pos, BlockState state) {
 		if (!level.isClientSide() && level instanceof Level serverLevel) {
 			BlockEntity blockEntity = level.getBlockEntity(pos);
-			if (blockEntity instanceof MapArtTableBlockEntity mapArtTableBlockEntity) {
+			if (blockEntity instanceof PainterTableBlockEntity mapArtTableBlockEntity) {
 				// Drop only real input/output slots. UI button slots are transient and must never drop.
-				for (int slot = 0; slot <= MapArtTableBlockEntity.OUTPUT_SLOT; slot++) {
+				for (int slot = 0; slot <= PainterTableBlockEntity.OUTPUT_SLOT; slot++) {
 					ItemStack stack = mapArtTableBlockEntity.getItem(slot);
 					if (!stack.isEmpty()) {
 						Containers.dropItemStack(serverLevel, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, stack);
@@ -115,10 +115,10 @@ public class MapArtTableBlock extends BaseEntityBlock implements PolymerTextured
 	private static BlockState createPolymerBlockState() {
 		var requested = PolymerBlockResourceUtils.requestBlock(
 			BlockModelType.FULL_BLOCK,
-			PolymerBlockModel.of(Identifier.fromNamespaceAndPath(MapArtTable.MOD_ID, "block/mapart_table"))
+			PolymerBlockModel.of(Identifier.fromNamespaceAndPath(PainterTable.MOD_ID, "block/painter_table"))
 		);
 		if (requested == null) {
-			MapArtTable.LOGGER.warn("No free Polymer FULL_BLOCK states left for mapart_table, using crafting_table fallback.");
+			PainterTable.LOGGER.warn("No free Polymer FULL_BLOCK states left for painter_table, using crafting_table fallback.");
 			return POLYMER_FALLBACK_STATE;
 		}
 		return requested;

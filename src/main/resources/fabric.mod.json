@@ -1,8 +1,8 @@
 {
 	"schemaVersion": 1,
-	"id": "maparttable",
+	"id": "paintertable",
 	"version": "${version}",
-	"name": "MapArtTable",
+	"name": "Painter Table",
 	"description": "This is an example description! Tell everyone what your mod is about!",
 	"authors": [
 		"Me!"
@@ -12,20 +12,20 @@
 		"sources": "https://github.com/FabricMC/fabric-example-mod"
 	},
 	"license": "CC0-1.0",
-	"icon": "assets/maparttable/icon.png",
+	"icon": "assets/paintertable/icon.png",
 	"environment": "*",
 	"entrypoints": {
 		"main": [
-			"me.vital1ks.MapArtTable"
+			"me.vital1ks.PainterTable"
 		],
 		"client": [
-			"me.vital1ks.MapArtTableClient"
+			"me.vital1ks.PainterTableClient"
 		]
 	},
 	"mixins": [
-		"maparttable.mixins.json",
+		"paintertable.mixins.json",
 		{
-			"config": "maparttable.client.mixins.json",
+			"config": "paintertable.client.mixins.json",
 			"environment": "client"
 		}
 	],

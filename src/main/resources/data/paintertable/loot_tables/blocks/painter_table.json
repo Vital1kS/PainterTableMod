@@ -6,7 +6,7 @@
       "entries": [
         {
           "type": "minecraft:item",
-          "name": "maparttable:mapart_table"
+          "name": "paintertable:painter_table"
         }
       ],
       "conditions": [

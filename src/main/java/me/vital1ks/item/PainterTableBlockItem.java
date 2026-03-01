@@ -6,8 +6,8 @@ import eu.pb4.polymer.core.api.utils.PolymerKeepModel;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
 
-public class MapArtTableBlockItem extends PolymerBlockItem implements PolymerKeepModel, PolymerClientDecoded {
-	public MapArtTableBlockItem(Block block, Item.Properties settings, Item polymerItem) {
+public class PainterTableBlockItem extends PolymerBlockItem implements PolymerKeepModel, PolymerClientDecoded {
+	public PainterTableBlockItem(Block block, Item.Properties settings, Item polymerItem) {
 		super(block, settings, polymerItem, true);
 	}
 }

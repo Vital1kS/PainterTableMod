@@ -10,7 +10,6 @@ import java.util.Map;
 
 public final class MapPaletteQuantizer {
 	public static final int TILE_SIZE = 128;
-	private static final boolean ENABLE_DITHERING = true;
 
 	private static final PaletteEntry[] PALETTE = buildPalette();
 	private static final Map<Integer, Integer> CLOSEST_CACHE = new HashMap<>();
@@ -19,8 +18,8 @@ public final class MapPaletteQuantizer {
 	private MapPaletteQuantizer() {
 	}
 
-	public static void renderTile(BufferedImage source, MapItemSavedData mapData, int startX, int startY) {
-		if (!ENABLE_DITHERING) {
+	public static void renderTile(BufferedImage source, MapItemSavedData mapData, int startX, int startY, boolean enableDithering) {
+		if (!enableDithering) {
 			for (int y = 0; y < TILE_SIZE; y++) {
 				for (int x = 0; x < TILE_SIZE; x++) {
 					int argb = source.getRGB(startX + x, startY + y);

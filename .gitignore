@@ -40,3 +40,9 @@ replay_*.log
 *.jfr
 
 Mapart-Helper-1.21.8
+
+# temporary folders
+/.tmp*/
+/.tmp_*/
+/tmp/
+/temp/

@@ -1,8 +1,0 @@
-{
-  "variants": {
-    "facing=north": { "model": "maparttable:block/mapart_table" },
-    "facing=east": { "model": "maparttable:block/mapart_table", "y": 90 },
-    "facing=south": { "model": "maparttable:block/mapart_table", "y": 180 },
-    "facing=west": { "model": "maparttable:block/mapart_table", "y": 270 }
-  }
-}

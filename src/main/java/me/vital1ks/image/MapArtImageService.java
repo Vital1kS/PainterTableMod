@@ -1,6 +1,6 @@
 package me.vital1ks.image;
 
-import me.vital1ks.MapArtTable;
+import me.vital1ks.PainterTable;
 import net.fabricmc.loader.api.FabricLoader;
 
 import javax.imageio.ImageIO;
@@ -29,7 +29,7 @@ import java.util.regex.Pattern;
 
 public final class MapArtImageService {
 	private static final int MAP_SIZE = 128;
-	private static final Path IMAGES_DIR = FabricLoader.getInstance().getGameDir().resolve("maparttable").resolve("images");
+	private static final Path IMAGES_DIR = FabricLoader.getInstance().getGameDir().resolve("paintertable").resolve("images");
 	private static final int MAX_REMOTE_IMAGE_BYTES = 32 * 1024 * 1024;
 	private static final Pattern OG_IMAGE_PATTERN = Pattern.compile(
 		"<meta[^>]+(?:property|name)=[\"'](?:og:image|twitter:image)[\"'][^>]+content=[\"']([^\"']+)[\"'][^>]*>",
@@ -62,7 +62,7 @@ public final class MapArtImageService {
 		try {
 			Files.createDirectories(IMAGES_DIR);
 		} catch (IOException e) {
-			MapArtTable.LOGGER.error("Failed to create image directory: {}", IMAGES_DIR, e);
+			PainterTable.LOGGER.error("Failed to create image directory: {}", IMAGES_DIR, e);
 		}
 	}
 
@@ -84,7 +84,7 @@ public final class MapArtImageService {
 				.sorted(Comparator.naturalOrder())
 				.forEach(files::add);
 		} catch (IOException e) {
-			MapArtTable.LOGGER.error("Failed to list image files in {}", IMAGES_DIR, e);
+			PainterTable.LOGGER.error("Failed to list image files in {}", IMAGES_DIR, e);
 		}
 		return files;
 	}
@@ -112,7 +112,7 @@ public final class MapArtImageService {
 			graphics.dispose();
 			return scaled;
 		} catch (IOException e) {
-			MapArtTable.LOGGER.error("Failed to load PNG: {}", file, e);
+			PainterTable.LOGGER.error("Failed to load PNG: {}", file, e);
 			return null;
 		}
 	}
@@ -146,14 +146,14 @@ public final class MapArtImageService {
 				body = downloadWithHttpClient(uri);
 			} catch (Exception e) {
 				clientError = "HttpClient error: " + safeMessage(e);
-				MapArtTable.LOGGER.warn("HttpClient failed for URL: {}", normalized, e);
+				PainterTable.LOGGER.warn("HttpClient failed for URL: {}", normalized, e);
 			}
 			if (body == null) {
 				try {
 					body = downloadWithUrlConnection(uri);
 				} catch (Exception e) {
 					String urlConnError = "URLConnection error: " + safeMessage(e);
-					MapArtTable.LOGGER.warn("URLConnection failed for URL: {}", normalized, e);
+					PainterTable.LOGGER.warn("URLConnection failed for URL: {}", normalized, e);
 					if (clientError != null) {
 						return UrlLoadResult.failure(normalized, clientError + "; " + urlConnError);
 					}
@@ -179,7 +179,7 @@ public final class MapArtImageService {
 							effectiveUrl = nestedUrl;
 						}
 					} catch (Exception e) {
-						MapArtTable.LOGGER.warn("Failed to load image extracted from HTML page: {}", nestedUrl, e);
+						PainterTable.LOGGER.warn("Failed to load image extracted from HTML page: {}", nestedUrl, e);
 					}
 				}
 			}
@@ -197,7 +197,7 @@ public final class MapArtImageService {
 			graphics.dispose();
 			return UrlLoadResult.success(scaled, effectiveUrl);
 		} catch (Exception e) {
-			MapArtTable.LOGGER.warn("Failed to load remote image from URL: {}", url, e);
+			PainterTable.LOGGER.warn("Failed to load remote image from URL: {}", url, e);
 			return UrlLoadResult.failure(url, safeMessage(e));
 		}
 	}

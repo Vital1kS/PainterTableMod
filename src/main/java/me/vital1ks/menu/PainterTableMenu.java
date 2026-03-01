@@ -1,6 +1,6 @@
 package me.vital1ks.menu;
 
-import me.vital1ks.block.entity.MapArtTableBlockEntity;
+import me.vital1ks.block.entity.PainterTableBlockEntity;
 import me.vital1ks.image.MapArtImageService;
 import me.vital1ks.image.MapPaletteQuantizer;
 import net.minecraft.core.Direction;
@@ -31,8 +31,8 @@ import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-public class MapArtTableMenu extends AbstractContainerMenu {
-	private static final int TABLE_SLOT_COUNT = MapArtTableBlockEntity.CONTAINER_SIZE;
+public class PainterTableMenu extends AbstractContainerMenu {
+	private static final int TABLE_SLOT_COUNT = PainterTableBlockEntity.CONTAINER_SIZE;
 	private static final int GUIDE_SLOT_COUNT = 9;
 	private static final int INPUT_ROW_SLOT_COUNT = 9;
 	private static final int CONTROL_ROW_SLOT_COUNT = 9;
@@ -52,14 +52,16 @@ public class MapArtTableMenu extends AbstractContainerMenu {
 	private static final int WIDTH_BUTTON_UI_SLOT = 6;
 	private static final int HEIGHT_BUTTON_UI_SLOT = 7;
 	private static final int DRAW_BUTTON_UI_SLOT = 8;
+	private static final int DITHER_BUTTON_UI_SLOT = 5;
 
 	private final Container container;
 	private final Container guideContainer;
 	private final Container controlContainer;
 	private int selectedWidth;
 	private int selectedHeight;
+	private boolean improveImageEnabled;
 
-	public MapArtTableMenu(int syncId, Inventory playerInventory, Container container) {
+	public PainterTableMenu(int syncId, Inventory playerInventory, Container container) {
 		super(MenuType.GENERIC_9x3, syncId);
 		checkContainerSize(container, TABLE_SLOT_COUNT);
 		this.container = container;
@@ -67,6 +69,7 @@ public class MapArtTableMenu extends AbstractContainerMenu {
 		this.controlContainer = new SimpleContainer(CONTROL_ROW_SLOT_COUNT);
 		this.selectedWidth = 1;
 		this.selectedHeight = 1;
+		this.improveImageEnabled = true;
 
 		container.startOpen(playerInventory.player);
 
@@ -76,37 +79,37 @@ public class MapArtTableMenu extends AbstractContainerMenu {
 		}
 
 		// Middle row: inputs + output.
-		this.addSlot(new Slot(container, MapArtTableBlockEntity.CYAN_SLOT, 8, 38) {
+		this.addSlot(new Slot(container, PainterTableBlockEntity.CYAN_SLOT, 8, 38) {
 			@Override
 			public boolean mayPlace(ItemStack stack) {
-				return MapArtTableBlockEntity.isAllowedDyeForSlot(MapArtTableBlockEntity.CYAN_SLOT, stack);
+				return PainterTableBlockEntity.isAllowedDyeForSlot(PainterTableBlockEntity.CYAN_SLOT, stack);
 			}
 		});
-		this.addSlot(new Slot(container, MapArtTableBlockEntity.MAGENTA_SLOT, 26, 38) {
+		this.addSlot(new Slot(container, PainterTableBlockEntity.MAGENTA_SLOT, 26, 38) {
 			@Override
 			public boolean mayPlace(ItemStack stack) {
-				return MapArtTableBlockEntity.isAllowedDyeForSlot(MapArtTableBlockEntity.MAGENTA_SLOT, stack);
+				return PainterTableBlockEntity.isAllowedDyeForSlot(PainterTableBlockEntity.MAGENTA_SLOT, stack);
 			}
 		});
-		this.addSlot(new Slot(container, MapArtTableBlockEntity.YELLOW_SLOT, 44, 38) {
+		this.addSlot(new Slot(container, PainterTableBlockEntity.YELLOW_SLOT, 44, 38) {
 			@Override
 			public boolean mayPlace(ItemStack stack) {
-				return MapArtTableBlockEntity.isAllowedDyeForSlot(MapArtTableBlockEntity.YELLOW_SLOT, stack);
+				return PainterTableBlockEntity.isAllowedDyeForSlot(PainterTableBlockEntity.YELLOW_SLOT, stack);
 			}
 		});
-		this.addSlot(new Slot(container, MapArtTableBlockEntity.BLACK_SLOT, 62, 38) {
+		this.addSlot(new Slot(container, PainterTableBlockEntity.BLACK_SLOT, 62, 38) {
 			@Override
 			public boolean mayPlace(ItemStack stack) {
-				return MapArtTableBlockEntity.isAllowedDyeForSlot(MapArtTableBlockEntity.BLACK_SLOT, stack);
+				return PainterTableBlockEntity.isAllowedDyeForSlot(PainterTableBlockEntity.BLACK_SLOT, stack);
 			}
 		});
-		this.addSlot(new Slot(container, MapArtTableBlockEntity.EMPTY_MAP_SLOT, 80, 38) {
+		this.addSlot(new Slot(container, PainterTableBlockEntity.EMPTY_MAP_SLOT, 80, 38) {
 			@Override
 			public boolean mayPlace(ItemStack stack) {
 				return stack.is(Items.MAP);
 			}
 		});
-		this.addSlot(new Slot(container, MapArtTableBlockEntity.URL_SLOT, 98, 38) {
+		this.addSlot(new Slot(container, PainterTableBlockEntity.URL_SLOT, 98, 38) {
 			@Override
 			public boolean mayPlace(ItemStack stack) {
 				return isUrlInputItem(stack);
@@ -114,7 +117,7 @@ public class MapArtTableMenu extends AbstractContainerMenu {
 		});
 		this.addSlot(createLockedSlot(this.controlContainer, 0, 116, 38));
 		this.addSlot(createLockedSlot(this.controlContainer, 1, 134, 38));
-		this.addSlot(new Slot(container, MapArtTableBlockEntity.OUTPUT_SLOT, 152, 38) {
+		this.addSlot(new Slot(container, PainterTableBlockEntity.OUTPUT_SLOT, 152, 38) {
 			@Override
 			public boolean mayPlace(ItemStack stack) {
 				return false;
@@ -125,9 +128,9 @@ public class MapArtTableMenu extends AbstractContainerMenu {
 		this.addSlot(createLockedSlot(this.controlContainer, 2, 8, 56));
 		this.addSlot(createLockedSlot(this.controlContainer, 3, 26, 56));
 		this.addSlot(createLockedSlot(this.controlContainer, 4, 44, 56));
-		this.addSlot(createLockedSlot(this.controlContainer, 5, 62, 56));
+		this.addSlot(createLockedSlot(this.controlContainer, 1, 62, 56));
 		this.addSlot(createLockedSlot(this.controlContainer, 0, 80, 56));
-		this.addSlot(createLockedSlot(this.controlContainer, 1, 98, 56));
+		this.addSlot(createButtonSlot(this.controlContainer, DITHER_BUTTON_UI_SLOT, 98, 56));
 		this.addSlot(createButtonSlot(this.controlContainer, WIDTH_BUTTON_UI_SLOT, 116, 56));
 		this.addSlot(createButtonSlot(this.controlContainer, HEIGHT_BUTTON_UI_SLOT, 134, 56));
 		this.addSlot(createButtonSlot(this.controlContainer, DRAW_BUTTON_UI_SLOT, 152, 56));
@@ -158,6 +161,11 @@ public class MapArtTableMenu extends AbstractContainerMenu {
 		}
 		if (slotIndex == CONTROL_FIRST_SLOT + 8) {
 			draw(player);
+			return;
+		}
+		if (slotIndex == CONTROL_FIRST_SLOT + 5) {
+			this.improveImageEnabled = !this.improveImageEnabled;
+			updateButtons();
 			return;
 		}
 		super.clicked(slotIndex, button, actionType, player);
@@ -211,12 +219,12 @@ public class MapArtTableMenu extends AbstractContainerMenu {
 	}
 
 	private void updateGuideRow() {
-		this.guideContainer.setItem(0, namedHintItem(Items.CYAN_DYE, "tooltip.maparttable.hint_cyan"));
-		this.guideContainer.setItem(1, namedHintItem(Items.MAGENTA_DYE, "tooltip.maparttable.hint_magenta"));
-		this.guideContainer.setItem(2, namedHintItem(Items.YELLOW_DYE, "tooltip.maparttable.hint_yellow"));
-		this.guideContainer.setItem(3, namedHintItem(Items.BLACK_DYE, "tooltip.maparttable.hint_black"));
-		this.guideContainer.setItem(4, namedHintItem(Items.MAP, "tooltip.maparttable.hint_empty_map"));
-		this.guideContainer.setItem(5, namedHintItem(Items.PAPER, "tooltip.maparttable.hint_url"));
+		this.guideContainer.setItem(0, namedHintItem(Items.CYAN_DYE, "tooltip.paintertable.hint_cyan"));
+		this.guideContainer.setItem(1, namedHintItem(Items.MAGENTA_DYE, "tooltip.paintertable.hint_magenta"));
+		this.guideContainer.setItem(2, namedHintItem(Items.YELLOW_DYE, "tooltip.paintertable.hint_yellow"));
+		this.guideContainer.setItem(3, namedHintItem(Items.BLACK_DYE, "tooltip.paintertable.hint_black"));
+		this.guideContainer.setItem(4, namedHintItem(Items.MAP, "tooltip.paintertable.hint_empty_map"));
+		this.guideContainer.setItem(5, namedHintItem(Items.PAPER, "tooltip.paintertable.hint_url"));
 		this.guideContainer.setItem(6, fillerPane());
 		this.guideContainer.setItem(7, fillerPane());
 		this.guideContainer.setItem(8, fillerPane());
@@ -275,30 +283,30 @@ public class MapArtTableMenu extends AbstractContainerMenu {
 			return;
 		}
 
-		ItemStack cyan = this.container.getItem(MapArtTableBlockEntity.CYAN_SLOT);
-		ItemStack magenta = this.container.getItem(MapArtTableBlockEntity.MAGENTA_SLOT);
-		ItemStack yellow = this.container.getItem(MapArtTableBlockEntity.YELLOW_SLOT);
-		ItemStack black = this.container.getItem(MapArtTableBlockEntity.BLACK_SLOT);
-		ItemStack emptyMap = this.container.getItem(MapArtTableBlockEntity.EMPTY_MAP_SLOT);
-		ItemStack output = this.container.getItem(MapArtTableBlockEntity.OUTPUT_SLOT);
-		ItemStack urlPaper = this.container.getItem(MapArtTableBlockEntity.URL_SLOT);
+		ItemStack cyan = this.container.getItem(PainterTableBlockEntity.CYAN_SLOT);
+		ItemStack magenta = this.container.getItem(PainterTableBlockEntity.MAGENTA_SLOT);
+		ItemStack yellow = this.container.getItem(PainterTableBlockEntity.YELLOW_SLOT);
+		ItemStack black = this.container.getItem(PainterTableBlockEntity.BLACK_SLOT);
+		ItemStack emptyMap = this.container.getItem(PainterTableBlockEntity.EMPTY_MAP_SLOT);
+		ItemStack output = this.container.getItem(PainterTableBlockEntity.OUTPUT_SLOT);
+		ItemStack urlPaper = this.container.getItem(PainterTableBlockEntity.URL_SLOT);
 		int requiredMaps = this.selectedWidth * this.selectedHeight;
 
 		List<Container> nearbyContainers = getNeighborContainers();
-		int totalCyan = countItemInSources(Items.CYAN_DYE, MapArtTableBlockEntity.CYAN_SLOT, nearbyContainers);
-		int totalMagenta = countItemInSources(Items.MAGENTA_DYE, MapArtTableBlockEntity.MAGENTA_SLOT, nearbyContainers);
-		int totalYellow = countItemInSources(Items.YELLOW_DYE, MapArtTableBlockEntity.YELLOW_SLOT, nearbyContainers);
-		int totalBlack = countItemInSources(Items.BLACK_DYE, MapArtTableBlockEntity.BLACK_SLOT, nearbyContainers);
-		int totalMaps = countItemInSources(Items.MAP, MapArtTableBlockEntity.EMPTY_MAP_SLOT, nearbyContainers);
+		int totalCyan = countItemInSources(Items.CYAN_DYE, PainterTableBlockEntity.CYAN_SLOT, nearbyContainers);
+		int totalMagenta = countItemInSources(Items.MAGENTA_DYE, PainterTableBlockEntity.MAGENTA_SLOT, nearbyContainers);
+		int totalYellow = countItemInSources(Items.YELLOW_DYE, PainterTableBlockEntity.YELLOW_SLOT, nearbyContainers);
+		int totalBlack = countItemInSources(Items.BLACK_DYE, PainterTableBlockEntity.BLACK_SLOT, nearbyContainers);
+		int totalMaps = countItemInSources(Items.MAP, PainterTableBlockEntity.EMPTY_MAP_SLOT, nearbyContainers);
 		if (totalCyan < requiredMaps || totalMagenta < requiredMaps || totalYellow < requiredMaps || totalBlack < requiredMaps || totalMaps < requiredMaps) {
 			player.displayClientMessage(
-				Component.translatable("message.maparttable.not_enough_resources", requiredMaps, requiredMaps, requiredMaps, requiredMaps, requiredMaps),
+				Component.translatable("message.paintertable.not_enough_resources", requiredMaps, requiredMaps, requiredMaps, requiredMaps, requiredMaps),
 				true
 			);
 			return;
 		}
 		if (!output.isEmpty()) {
-			player.displayClientMessage(Component.translatable("message.maparttable.output_not_empty"), true);
+			player.displayClientMessage(Component.translatable("message.paintertable.output_not_empty"), true);
 			return;
 		}
 
@@ -320,14 +328,14 @@ public class MapArtTableMenu extends AbstractContainerMenu {
 			linkHash = hashUrl(imageLabel);
 			image = remoteResult.image();
 			if (image == null) {
-				player.displayClientMessage(Component.translatable("message.maparttable.image_load_failed_url", imageLabel), false);
+				player.displayClientMessage(Component.translatable("message.paintertable.image_load_failed_url", imageLabel), false);
 				if (remoteResult.error() != null && !remoteResult.error().isBlank()) {
-					player.displayClientMessage(Component.translatable("message.maparttable.image_load_failed_url_reason", remoteResult.error()), false);
+					player.displayClientMessage(Component.translatable("message.paintertable.image_load_failed_url_reason", remoteResult.error()), false);
 				}
 				return;
 			}
 		} else {
-			player.displayClientMessage(Component.translatable("message.maparttable.url_required"), true);
+			player.displayClientMessage(Component.translatable("message.paintertable.url_required"), true);
 			return;
 		}
 
@@ -337,11 +345,17 @@ public class MapArtTableMenu extends AbstractContainerMenu {
 				ItemStack result = MapItem.create(serverLevel, player.blockPosition().getX(), player.blockPosition().getZ(), (byte) 0, false, false);
 				MapItemSavedData mapData = MapItem.getSavedData(result, serverLevel);
 				if (mapData == null) {
-					player.displayClientMessage(Component.translatable("message.maparttable.map_create_failed"), true);
+					player.displayClientMessage(Component.translatable("message.paintertable.map_create_failed"), true);
 					return;
 				}
 
-				MapPaletteQuantizer.renderTile(image, mapData, tileX * MapPaletteQuantizer.TILE_SIZE, tileY * MapPaletteQuantizer.TILE_SIZE);
+				MapPaletteQuantizer.renderTile(
+					image,
+					mapData,
+					tileX * MapPaletteQuantizer.TILE_SIZE,
+					tileY * MapPaletteQuantizer.TILE_SIZE,
+					this.improveImageEnabled
+				);
 
 				var mapId = result.get(DataComponents.MAP_ID);
 				if (mapId != null) {
@@ -360,17 +374,17 @@ public class MapArtTableMenu extends AbstractContainerMenu {
 		}
 
 		boolean consumed =
-			consumeItemFromSources(Items.CYAN_DYE, requiredMaps, MapArtTableBlockEntity.CYAN_SLOT, nearbyContainers)
-				&& consumeItemFromSources(Items.MAGENTA_DYE, requiredMaps, MapArtTableBlockEntity.MAGENTA_SLOT, nearbyContainers)
-				&& consumeItemFromSources(Items.YELLOW_DYE, requiredMaps, MapArtTableBlockEntity.YELLOW_SLOT, nearbyContainers)
-				&& consumeItemFromSources(Items.BLACK_DYE, requiredMaps, MapArtTableBlockEntity.BLACK_SLOT, nearbyContainers)
-				&& consumeItemFromSources(Items.MAP, requiredMaps, MapArtTableBlockEntity.EMPTY_MAP_SLOT, nearbyContainers);
+			consumeItemFromSources(Items.CYAN_DYE, requiredMaps, PainterTableBlockEntity.CYAN_SLOT, nearbyContainers)
+				&& consumeItemFromSources(Items.MAGENTA_DYE, requiredMaps, PainterTableBlockEntity.MAGENTA_SLOT, nearbyContainers)
+				&& consumeItemFromSources(Items.YELLOW_DYE, requiredMaps, PainterTableBlockEntity.YELLOW_SLOT, nearbyContainers)
+				&& consumeItemFromSources(Items.BLACK_DYE, requiredMaps, PainterTableBlockEntity.BLACK_SLOT, nearbyContainers)
+				&& consumeItemFromSources(Items.MAP, requiredMaps, PainterTableBlockEntity.EMPTY_MAP_SLOT, nearbyContainers);
 		if (!consumed) {
-			player.displayClientMessage(Component.translatable("message.maparttable.not_enough_resources_runtime"), true);
+			player.displayClientMessage(Component.translatable("message.paintertable.not_enough_resources_runtime"), true);
 			return;
 		}
 
-		this.container.setItem(MapArtTableBlockEntity.OUTPUT_SLOT, results.get(0));
+		this.container.setItem(PainterTableBlockEntity.OUTPUT_SLOT, results.get(0));
 		List<Container> storageTargets = getNeighborContainers();
 		for (int i = 1; i < results.size(); i++) {
 			deliverResultStack(player, results.get(i), storageTargets);
@@ -378,7 +392,7 @@ public class MapArtTableMenu extends AbstractContainerMenu {
 
 		this.container.setChanged();
 		this.broadcastChanges();
-		player.displayClientMessage(Component.translatable("message.maparttable.draw_success", imageLabel), true);
+		player.displayClientMessage(Component.translatable("message.paintertable.draw_success", imageLabel), true);
 	}
 
 	private static String hashUrl(String url) {
@@ -405,16 +419,20 @@ public class MapArtTableMenu extends AbstractContainerMenu {
 		this.controlContainer.setItem(5, fillerPane());
 
 		ItemStack width = new ItemStack(Items.MAP);
-		width.set(DataComponents.CUSTOM_NAME, Component.translatable("ui.maparttable.width_button", this.selectedWidth));
+		width.set(DataComponents.CUSTOM_NAME, Component.translatable("ui.paintertable.width_button", this.selectedWidth));
 		this.controlContainer.setItem(WIDTH_BUTTON_UI_SLOT, width);
 
 		ItemStack height = new ItemStack(Items.MAP);
-		height.set(DataComponents.CUSTOM_NAME, Component.translatable("ui.maparttable.height_button", this.selectedHeight));
+		height.set(DataComponents.CUSTOM_NAME, Component.translatable("ui.paintertable.height_button", this.selectedHeight));
 		this.controlContainer.setItem(HEIGHT_BUTTON_UI_SLOT, height);
 
 		ItemStack draw = new ItemStack(Items.PAINTING);
-		draw.set(DataComponents.CUSTOM_NAME, Component.translatable("ui.maparttable.draw_button"));
+		draw.set(DataComponents.CUSTOM_NAME, Component.translatable("ui.paintertable.draw_button"));
 		this.controlContainer.setItem(DRAW_BUTTON_UI_SLOT, draw);
+
+		ItemStack dither = new ItemStack(this.improveImageEnabled ? Items.LIME_DYE : Items.GRAY_DYE);
+		dither.set(DataComponents.CUSTOM_NAME, Component.translatable("ui.paintertable.dither_button"));
+		this.controlContainer.setItem(DITHER_BUTTON_UI_SLOT, dither);
 
 		this.container.setChanged();
 		this.broadcastChanges();
@@ -432,7 +450,7 @@ public class MapArtTableMenu extends AbstractContainerMenu {
 
 	private List<Container> getNeighborContainers() {
 		List<Container> containers = new ArrayList<>();
-		if (!(this.container instanceof MapArtTableBlockEntity tableEntity)) {
+		if (!(this.container instanceof PainterTableBlockEntity tableEntity)) {
 			return containers;
 		}
 		var level = tableEntity.getLevel();
@@ -564,16 +582,16 @@ public class MapArtTableMenu extends AbstractContainerMenu {
 	}
 
 	private static int getMatchingInputMenuSlot(ItemStack stack) {
-		if (MapArtTableBlockEntity.isAllowedDyeForSlot(MapArtTableBlockEntity.CYAN_SLOT, stack)) {
+		if (PainterTableBlockEntity.isAllowedDyeForSlot(PainterTableBlockEntity.CYAN_SLOT, stack)) {
 			return INPUT_FIRST_SLOT;
 		}
-		if (MapArtTableBlockEntity.isAllowedDyeForSlot(MapArtTableBlockEntity.MAGENTA_SLOT, stack)) {
+		if (PainterTableBlockEntity.isAllowedDyeForSlot(PainterTableBlockEntity.MAGENTA_SLOT, stack)) {
 			return INPUT_FIRST_SLOT + 1;
 		}
-		if (MapArtTableBlockEntity.isAllowedDyeForSlot(MapArtTableBlockEntity.YELLOW_SLOT, stack)) {
+		if (PainterTableBlockEntity.isAllowedDyeForSlot(PainterTableBlockEntity.YELLOW_SLOT, stack)) {
 			return INPUT_FIRST_SLOT + 2;
 		}
-		if (MapArtTableBlockEntity.isAllowedDyeForSlot(MapArtTableBlockEntity.BLACK_SLOT, stack)) {
+		if (PainterTableBlockEntity.isAllowedDyeForSlot(PainterTableBlockEntity.BLACK_SLOT, stack)) {
 			return INPUT_FIRST_SLOT + 3;
 		}
 		if (stack.is(Items.MAP)) {
