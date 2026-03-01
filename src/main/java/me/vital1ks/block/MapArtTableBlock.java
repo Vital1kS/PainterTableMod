@@ -70,12 +70,14 @@ public class MapArtTableBlock extends BaseEntityBlock implements PolymerTextured
 		if (!level.isClientSide() && level instanceof Level serverLevel) {
 			BlockEntity blockEntity = level.getBlockEntity(pos);
 			if (blockEntity instanceof MapArtTableBlockEntity mapArtTableBlockEntity) {
+				// Drop only real input/output slots. UI button slots are transient and must never drop.
 				for (int slot = 0; slot <= MapArtTableBlockEntity.OUTPUT_SLOT; slot++) {
 					ItemStack stack = mapArtTableBlockEntity.getItem(slot);
 					if (!stack.isEmpty()) {
 						Containers.dropItemStack(serverLevel, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, stack);
 					}
 				}
+				mapArtTableBlockEntity.clearContent();
 			}
 		}
 		super.destroy(level, pos, state);

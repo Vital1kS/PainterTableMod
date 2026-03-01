@@ -49,6 +49,9 @@ public class MapArtTableMenu extends AbstractContainerMenu {
 	private static final int MIN_MAP_SIZE = 1;
 	private static final int MAX_MAP_SIZE = 16;
 	private static final Pattern URL_PATTERN = Pattern.compile("(https?://\\S+)");
+	private static final int WIDTH_BUTTON_UI_SLOT = 6;
+	private static final int HEIGHT_BUTTON_UI_SLOT = 7;
+	private static final int DRAW_BUTTON_UI_SLOT = 8;
 
 	private final Container container;
 	private final Container guideContainer;
@@ -123,11 +126,11 @@ public class MapArtTableMenu extends AbstractContainerMenu {
 		this.addSlot(createLockedSlot(this.controlContainer, 3, 26, 56));
 		this.addSlot(createLockedSlot(this.controlContainer, 4, 44, 56));
 		this.addSlot(createLockedSlot(this.controlContainer, 5, 62, 56));
-		this.addSlot(createLockedSlot(this.controlContainer, 6, 80, 56));
-		this.addSlot(createLockedSlot(this.controlContainer, 7, 98, 56));
-		this.addSlot(createButtonSlot(MapArtTableBlockEntity.WIDTH_BUTTON_SLOT, 116, 56));
-		this.addSlot(createButtonSlot(MapArtTableBlockEntity.HEIGHT_BUTTON_SLOT, 134, 56));
-		this.addSlot(createButtonSlot(MapArtTableBlockEntity.DRAW_BUTTON_SLOT, 152, 56));
+		this.addSlot(createLockedSlot(this.controlContainer, 0, 80, 56));
+		this.addSlot(createLockedSlot(this.controlContainer, 1, 98, 56));
+		this.addSlot(createButtonSlot(this.controlContainer, WIDTH_BUTTON_UI_SLOT, 116, 56));
+		this.addSlot(createButtonSlot(this.controlContainer, HEIGHT_BUTTON_UI_SLOT, 134, 56));
+		this.addSlot(createButtonSlot(this.controlContainer, DRAW_BUTTON_UI_SLOT, 152, 56));
 
 		for (int row = 0; row < 3; row++) {
 			for (int col = 0; col < 9; col++) {
@@ -233,8 +236,8 @@ public class MapArtTableMenu extends AbstractContainerMenu {
 		};
 	}
 
-	private Slot createButtonSlot(int index, int x, int y) {
-		return new Slot(this.container, index, x, y) {
+	private Slot createButtonSlot(Container owner, int index, int x, int y) {
+		return new Slot(owner, index, x, y) {
 			@Override
 			public boolean mayPlace(ItemStack stack) {
 				return false;
@@ -400,20 +403,18 @@ public class MapArtTableMenu extends AbstractContainerMenu {
 		this.controlContainer.setItem(3, fillerPane());
 		this.controlContainer.setItem(4, fillerPane());
 		this.controlContainer.setItem(5, fillerPane());
-		this.controlContainer.setItem(6, fillerPane());
-		this.controlContainer.setItem(7, fillerPane());
 
 		ItemStack width = new ItemStack(Items.MAP);
 		width.set(DataComponents.CUSTOM_NAME, Component.translatable("ui.maparttable.width_button", this.selectedWidth));
-		this.container.setItem(MapArtTableBlockEntity.WIDTH_BUTTON_SLOT, width);
+		this.controlContainer.setItem(WIDTH_BUTTON_UI_SLOT, width);
 
 		ItemStack height = new ItemStack(Items.MAP);
 		height.set(DataComponents.CUSTOM_NAME, Component.translatable("ui.maparttable.height_button", this.selectedHeight));
-		this.container.setItem(MapArtTableBlockEntity.HEIGHT_BUTTON_SLOT, height);
+		this.controlContainer.setItem(HEIGHT_BUTTON_UI_SLOT, height);
 
 		ItemStack draw = new ItemStack(Items.PAINTING);
 		draw.set(DataComponents.CUSTOM_NAME, Component.translatable("ui.maparttable.draw_button"));
-		this.container.setItem(MapArtTableBlockEntity.DRAW_BUTTON_SLOT, draw);
+		this.controlContainer.setItem(DRAW_BUTTON_UI_SLOT, draw);
 
 		this.container.setChanged();
 		this.broadcastChanges();

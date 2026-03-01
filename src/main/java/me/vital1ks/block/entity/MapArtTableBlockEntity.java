@@ -77,12 +77,20 @@ public class MapArtTableBlockEntity extends BaseContainerBlockEntity {
 		super.loadAdditional(input);
 		this.items = NonNullList.withSize(CONTAINER_SIZE, ItemStack.EMPTY);
 		ContainerHelper.loadAllItems(input, this.items);
+		clearButtonSlots();
 	}
 
 	@Override
 	protected void saveAdditional(ValueOutput output) {
+		clearButtonSlots();
 		super.saveAdditional(output);
 		ContainerHelper.saveAllItems(output, this.items);
+	}
+
+	private void clearButtonSlots() {
+		this.items.set(WIDTH_BUTTON_SLOT, ItemStack.EMPTY);
+		this.items.set(HEIGHT_BUTTON_SLOT, ItemStack.EMPTY);
+		this.items.set(DRAW_BUTTON_SLOT, ItemStack.EMPTY);
 	}
 
 	public static boolean isAllowedDyeForSlot(int slot, ItemStack stack) {
