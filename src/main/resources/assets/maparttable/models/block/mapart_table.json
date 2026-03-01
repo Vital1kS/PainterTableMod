@@ -2,11 +2,11 @@
   "parent": "minecraft:block/cube",
   "textures": {
     "up": "maparttable:block/mapart_table_top",
-    "down": "maparttable:block/mapart_table_bottom",
-    "north": "maparttable:block/mapart_table_front",
-    "south": "maparttable:block/mapart_table_side",
-    "east": "maparttable:block/mapart_table_side",
-    "west": "maparttable:block/mapart_table_side",
-    "particle": "maparttable:block/mapart_table_side"
+    "bottom": "minecraft:block/oak_planks",
+    "north": "maparttable:block/mapart_table_north",
+    "south": "minecraft:block/oak_planks",
+    "east": "maparttable:block/mapart_table_east",
+    "west": "maparttable:block/mapart_table_west",
+    "particle": "minecraft:block/oak_planks"
   }
 }
