@@ -1,0 +1,22 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "PPP",
+    "C#Y",
+    "MTK"
+  ],
+  "key": {
+    "C": "minecraft:cyan_dye",
+    "Y": "minecraft:yellow_dye",
+    "K": "minecraft:black_dye",
+    "M": "minecraft:magenta_dye",
+    "P": "minecraft:paper",
+    "T": "minecraft:crafting_table",
+    "#": "minecraft:map"
+  },
+  "result": {
+    "id": "maparttable:mapart_table",
+    "count": 1
+  }
+}
