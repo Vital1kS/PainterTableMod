@@ -1,8 +1,0 @@
-{
-  "variants": {
-    "facing=north": { "model": "paintertable:block/painter_table" },
-    "facing=east": { "model": "paintertable:block/painter_table", "y": 90 },
-    "facing=south": { "model": "paintertable:block/painter_table", "y": 180 },
-    "facing=west": { "model": "paintertable:block/painter_table", "y": 270 }
-  }
-}
