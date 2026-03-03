@@ -25,3 +25,10 @@ run-data
 
 repo
 polymer
+
+# temporary files
+.tmp*/
+.tmp*
+*.tmp
+*.temp
+*~

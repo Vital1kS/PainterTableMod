@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/cube",
+  "textures": {
+    "up": "paintertable:block/painter_table_top",
+    "bottom": "minecraft:block/oak_planks",
+    "north": "paintertable:block/painter_table_north",
+    "south": "minecraft:block/oak_planks",
+    "east": "paintertable:block/painter_table_east",
+    "west": "paintertable:block/painter_table_west",
+    "particle": "minecraft:block/oak_planks"
+  }
+}
