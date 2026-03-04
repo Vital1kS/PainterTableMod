@@ -13,6 +13,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URI;
+import java.net.UnknownHostException;
 import java.net.URL;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -24,13 +25,15 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.function.IntConsumer;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 public final class MapArtImageService {
     private static final int MAP_SIZE = 128;
     private static final Path IMAGES_DIR = FMLPaths.GAMEDIR.get().resolve("paintertable").resolve("images");
-    private static final int MAX_REMOTE_IMAGE_BYTES = 32 * 1024 * 1024;
+    private static final Path CACHE_DIR = IMAGES_DIR.resolve("cache");
+    private static final int MAX_REMOTE_IMAGE_BYTES = 5 * 1024 * 1024;
     private static final Pattern OG_IMAGE_PATTERN = Pattern.compile(
         "<meta[^>]+(?:property|name)=[\"'](?:og:image|twitter:image)[\"'][^>]+content=[\"']([^\"']+)[\"'][^>]*>",
         Pattern.CASE_INSENSITIVE
@@ -57,12 +60,22 @@ public final class MapArtImageService {
             return new UrlLoadResult(null, normalizedUrl, error);
         }
     }
+    public record CacheStoreResult(String imageId, String normalizedUrl, String error) {
+        public static CacheStoreResult success(String imageId, String normalizedUrl) {
+            return new CacheStoreResult(imageId, normalizedUrl, null);
+        }
+
+        public static CacheStoreResult failure(String normalizedUrl, String error) {
+            return new CacheStoreResult(null, normalizedUrl, error);
+        }
+    }
 
     public static void initialize() {
         try {
             Files.createDirectories(IMAGES_DIR);
+            Files.createDirectories(CACHE_DIR);
         } catch (IOException e) {
-            PainterTable.LOGGER.error("Failed to create image directory: {}", IMAGES_DIR, e);
+            PainterTable.LOGGER.error("Failed to create image directories: {}, {}", IMAGES_DIR, CACHE_DIR, e);
         }
     }
 
@@ -123,6 +136,18 @@ public final class MapArtImageService {
     }
 
     public static UrlLoadResult loadScaledImageFromUrlDetailed(String url, int width, int height) {
+        UrlLoadResult loaded = loadImageFromUrlDetailed(url);
+        if (loaded.image() == null) {
+            return loaded;
+        }
+        return UrlLoadResult.success(scaleImage(loaded.image(), width, height), loaded.normalizedUrl());
+    }
+
+    public static UrlLoadResult loadImageFromUrlDetailed(String url) {
+        return loadImageFromUrlDetailed(url, null);
+    }
+
+    public static UrlLoadResult loadImageFromUrlDetailed(String url, IntConsumer progressConsumer) {
         try {
             String normalized = normalizeUrl(url);
             if (normalized == null) {
@@ -138,10 +163,10 @@ public final class MapArtImageService {
             String effectiveUrl = normalized;
             byte[] body;
             try {
-                body = downloadWithHttpClient(uri);
+                body = downloadWithHttpClient(uri, progressConsumer);
             } catch (Exception e) {
-                PainterTable.LOGGER.warn("HttpClient failed for URL: {}", normalized, e);
-                body = downloadWithUrlConnection(uri);
+                PainterTable.LOGGER.debug("HttpClient failed for URL {}: {}", normalized, safeMessage(e));
+                body = downloadWithUrlConnection(uri, progressConsumer);
             }
 
             BufferedImage source = ImageIO.read(new ByteArrayInputStream(body));
@@ -151,9 +176,9 @@ public final class MapArtImageService {
                     URI nestedUri = URI.create(nestedUrl);
                     byte[] nestedBody;
                     try {
-                        nestedBody = downloadWithHttpClient(nestedUri);
+                        nestedBody = downloadWithHttpClient(nestedUri, progressConsumer);
                     } catch (Exception ignored) {
-                        nestedBody = downloadWithUrlConnection(nestedUri);
+                        nestedBody = downloadWithUrlConnection(nestedUri, progressConsumer);
                     }
                     BufferedImage nested = ImageIO.read(new ByteArrayInputStream(nestedBody));
                     if (nested != null) {
@@ -169,17 +194,108 @@ public final class MapArtImageService {
                 }
                 return UrlLoadResult.failure(normalized, "Downloaded content is not a supported image format (use PNG/JPG)");
             }
-
-            BufferedImage scaled = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
-            Graphics2D graphics = scaled.createGraphics();
-            graphics.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
-            graphics.drawImage(source, 0, 0, width, height, null);
-            graphics.dispose();
-            return UrlLoadResult.success(scaled, effectiveUrl);
+            return UrlLoadResult.success(source, effectiveUrl);
         } catch (Exception e) {
-            PainterTable.LOGGER.warn("Failed to load remote image from URL: {}", url, e);
+            PainterTable.LOGGER.warn("Failed to load remote image from URL {}: {}", url, safeMessage(e));
+            PainterTable.LOGGER.debug("Remote image load failure details", e);
             return UrlLoadResult.failure(url, safeMessage(e));
         }
+    }
+
+    public static CacheStoreResult cacheImageFromUrl(String url) {
+        return cacheImageFromUrl(url, null);
+    }
+
+    public static CacheStoreResult cacheImageFromUrl(String url, IntConsumer progressConsumer) {
+        emitProgress(progressConsumer, 1);
+        UrlLoadResult loaded = loadImageFromUrlDetailed(url, progressConsumer);
+        if (loaded.image() == null) {
+            return CacheStoreResult.failure(loaded.normalizedUrl(), loaded.error());
+        }
+        emitProgress(progressConsumer, 96);
+        String normalizedUrl = loaded.normalizedUrl() == null ? normalizeUrl(url) : loaded.normalizedUrl();
+        if (normalizedUrl == null || normalizedUrl.isBlank()) {
+            normalizedUrl = url;
+        }
+        String imageId = shortSha256(normalizedUrl);
+        Path path = cachedImagePath(imageId);
+        if (!Files.exists(path)) {
+            try {
+                Files.createDirectories(CACHE_DIR);
+                ImageIO.write(loaded.image(), "png", path.toFile());
+            } catch (IOException e) {
+                PainterTable.LOGGER.warn("Failed to store cached image {}: {}", path, safeMessage(e));
+                return CacheStoreResult.failure(normalizedUrl, "Failed to store cached image");
+            }
+        }
+        emitProgress(progressConsumer, 100);
+        return CacheStoreResult.success(imageId, normalizedUrl);
+    }
+
+    public static BufferedImage loadScaledCachedImage(String imageId, int width, int height) {
+        BufferedImage source = loadCachedImage(imageId);
+        if (source == null) {
+            return null;
+        }
+        return scaleImage(source, width, height);
+    }
+
+    public static BufferedImage loadCachedImage(String imageId) {
+        Path path = cachedImagePath(imageId);
+        if (path == null || !Files.exists(path)) {
+            return null;
+        }
+        try {
+            return ImageIO.read(path.toFile());
+        } catch (IOException e) {
+            PainterTable.LOGGER.warn("Failed to read cached image {}: {}", path, safeMessage(e));
+            return null;
+        }
+    }
+
+    private static BufferedImage scaleImage(BufferedImage source, int width, int height) {
+        BufferedImage scaled = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D graphics = scaled.createGraphics();
+        graphics.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+        graphics.drawImage(source, 0, 0, width, height, null);
+        graphics.dispose();
+        return scaled;
+    }
+
+    private static Path cachedImagePath(String imageId) {
+        if (imageId == null || imageId.isBlank()) {
+            return null;
+        }
+        String trimmed = imageId.trim();
+        if (!trimmed.matches("[a-fA-F0-9]{16,64}")) {
+            return null;
+        }
+        Path file = CACHE_DIR.resolve(trimmed + ".png").normalize();
+        if (!file.startsWith(CACHE_DIR)) {
+            return null;
+        }
+        return file;
+    }
+
+    private static String shortSha256(String value) {
+        try {
+            var digest = java.security.MessageDigest.getInstance("SHA-256");
+            byte[] bytes = digest.digest((value == null ? "" : value).getBytes(StandardCharsets.UTF_8));
+            StringBuilder hex = new StringBuilder(bytes.length * 2);
+            for (byte b : bytes) {
+                hex.append(String.format("%02x", b));
+            }
+            return hex.substring(0, 16);
+        } catch (Exception ignored) {
+            return Integer.toHexString((value == null ? "" : value).hashCode());
+        }
+    }
+
+    private static void emitProgress(IntConsumer progressConsumer, int progress) {
+        if (progressConsumer == null) {
+            return;
+        }
+        progressConsumer.accept(Math.max(0, Math.min(100, progress)));
     }
 
     private static String normalizeUrl(String rawUrl) {
@@ -210,7 +326,7 @@ public final class MapArtImageService {
         }
     }
 
-    private static byte[] downloadWithHttpClient(URI uri) throws Exception {
+    private static byte[] downloadWithHttpClient(URI uri, IntConsumer progressConsumer) throws Exception {
         HttpRequest.Builder requestBuilder = HttpRequest.newBuilder(uri)
             .timeout(Duration.ofSeconds(20))
             .header("User-Agent", BROWSER_UA)
@@ -239,11 +355,16 @@ public final class MapArtImageService {
         }
 
         try (InputStream stream = response.body()) {
-            return readLimited(stream, MAX_REMOTE_IMAGE_BYTES);
+            long declared = -1L;
+            try {
+                declared = Long.parseLong(response.headers().firstValue("Content-Length").orElse("-1"));
+            } catch (Exception ignored) {
+            }
+            return readLimited(stream, MAX_REMOTE_IMAGE_BYTES, declared, progressConsumer);
         }
     }
 
-    private static byte[] downloadWithUrlConnection(URI uri) throws Exception {
+    private static byte[] downloadWithUrlConnection(URI uri, IntConsumer progressConsumer) throws Exception {
         HttpURLConnection connection = (HttpURLConnection) new URL(uri.toString()).openConnection();
         connection.setRequestMethod("GET");
         connection.setInstanceFollowRedirects(true);
@@ -268,23 +389,34 @@ public final class MapArtImageService {
         }
 
         try (InputStream stream = connection.getInputStream()) {
-            return readLimited(stream, MAX_REMOTE_IMAGE_BYTES);
+            return readLimited(stream, MAX_REMOTE_IMAGE_BYTES, connection.getContentLengthLong(), progressConsumer);
         } finally {
             connection.disconnect();
         }
     }
 
-    private static byte[] readLimited(InputStream input, int maxBytes) throws IOException {
+    private static byte[] readLimited(InputStream input, int maxBytes, long declaredTotal, IntConsumer progressConsumer) throws IOException {
         ByteArrayOutputStream output = new ByteArrayOutputStream(Math.min(maxBytes, 256 * 1024));
         byte[] buffer = new byte[8192];
         int total = 0;
         int read;
+        int lastPercent = 1;
         while ((read = input.read(buffer)) != -1) {
             total += read;
             if (total > maxBytes) {
                 throw new IOException("Image too large (max " + maxBytes + " bytes)");
             }
             output.write(buffer, 0, read);
+            int progress;
+            if (declaredTotal > 0L) {
+                progress = (int) Math.min(95L, Math.max(1L, (total * 95L) / declaredTotal));
+            } else {
+                progress = (int) Math.min(95L, Math.max(1L, (total * 95L) / maxBytes));
+            }
+            if (progress > lastPercent) {
+                emitProgress(progressConsumer, progress);
+                lastPercent = progress;
+            }
         }
         if (total <= 0) {
             throw new IOException("Empty response body");
@@ -293,11 +425,31 @@ public final class MapArtImageService {
     }
 
     private static String safeMessage(Throwable throwable) {
+        UnknownHostException unknownHost = findCause(throwable, UnknownHostException.class);
+        if (unknownHost != null) {
+            String host = unknownHost.getMessage();
+            if (host == null || host.isBlank()) {
+                return "DNS could not resolve host";
+            }
+            return "DNS could not resolve host: " + host;
+        }
+
         String message = throwable.getMessage();
         if (message == null || message.isBlank()) {
             return throwable.getClass().getSimpleName();
         }
         return message;
+    }
+
+    private static <T extends Throwable> T findCause(Throwable throwable, Class<T> type) {
+        Throwable current = throwable;
+        while (current != null) {
+            if (type.isInstance(current)) {
+                return type.cast(current);
+            }
+            current = current.getCause();
+        }
+        return null;
     }
 
     private static boolean isLikelyHtml(byte[] body) {

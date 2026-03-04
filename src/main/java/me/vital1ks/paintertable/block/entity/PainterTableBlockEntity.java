@@ -2,7 +2,10 @@ package me.vital1ks.paintertable.block.entity;
 
 import me.vital1ks.paintertable.menu.PainterTableMenu;
 import me.vital1ks.paintertable.image.MapPaletteQuantizer;
+import me.vital1ks.paintertable.item.SketchBookData;
 import me.vital1ks.paintertable.registry.ModBlockEntities;
+import me.vital1ks.paintertable.registry.ModBlocks;
+import me.vital1ks.paintertable.registry.ModDataComponents;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
@@ -15,6 +18,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Container;
 import net.minecraft.world.ContainerHelper;
+import net.minecraft.world.WorldlyContainer;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.ItemStack;
@@ -31,8 +35,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
-public class PainterTableBlockEntity extends BaseContainerBlockEntity {
-    public static final int MAX_STORED_DYE = 100;
+public class PainterTableBlockEntity extends BaseContainerBlockEntity implements WorldlyContainer {
     public static final int CONTAINER_SIZE = 7;
     public static final int CYAN_SLOT = 0;
     public static final int MAGENTA_SLOT = 1;
@@ -41,14 +44,14 @@ public class PainterTableBlockEntity extends BaseContainerBlockEntity {
     public static final int EMPTY_MAP_SLOT = 4;
     public static final int URL_SLOT = 5;
     public static final int OUTPUT_SLOT = 6;
+    private static final int[] DYE_SLOTS = new int[]{CYAN_SLOT, MAGENTA_SLOT, YELLOW_SLOT, BLACK_SLOT};
+    private static final int[] INPUT_SLOTS = new int[]{CYAN_SLOT, MAGENTA_SLOT, YELLOW_SLOT, BLACK_SLOT, EMPTY_MAP_SLOT};
+    private static final int[] OUTPUT_SLOTS = new int[]{OUTPUT_SLOT};
+    private static final int[] NO_SLOTS = new int[0];
 
     private static final int DRAW_TOTAL_TICKS = 40;
 
     private NonNullList<ItemStack> items = NonNullList.withSize(CONTAINER_SIZE, ItemStack.EMPTY);
-    private int cyanStored;
-    private int magentaStored;
-    private int yellowStored;
-    private int blackStored;
     private int selectedWidth = 1;
     private int selectedHeight = 1;
     private boolean improveImageEnabled = true;
@@ -62,6 +65,7 @@ public class PainterTableBlockEntity extends BaseContainerBlockEntity {
     private boolean drawImproveImage;
     private String drawLinkHash = "";
     private String drawImageLabel = "";
+    private int[] drawTileOrder = new int[0];
     @Nullable
     private UUID drawingPlayer;
     @Nullable
@@ -84,15 +88,42 @@ public class PainterTableBlockEntity extends BaseContainerBlockEntity {
     @Override
     public boolean canPlaceItem(int slot, ItemStack stack) {
         if (slot == EMPTY_MAP_SLOT) {
-            return stack.is(Items.MAP);
+            return stack.is(Items.PAPER);
         }
         if (slot == URL_SLOT) {
-            return !this.drawing && (stack.is(Items.PAPER) || stack.is(Items.WRITABLE_BOOK) || stack.is(Items.WRITTEN_BOOK));
+            return !this.drawing && (stack.is(ModBlocks.SKETCH.get()) || stack.is(ModBlocks.SKETCH_BOOK.get()));
         }
         if (slot == OUTPUT_SLOT) {
             return false;
         }
         return isAllowedDyeForSlot(slot, stack);
+    }
+
+    @Override
+    public int[] getSlotsForFace(Direction side) {
+        if (side == Direction.DOWN) {
+            return OUTPUT_SLOTS;
+        }
+        if (side == Direction.UP || side.getAxis().isHorizontal()) {
+            return INPUT_SLOTS;
+        }
+        return NO_SLOTS;
+    }
+
+    @Override
+    public boolean canPlaceItemThroughFace(int slot, ItemStack stack, @Nullable Direction side) {
+        if (side == Direction.DOWN) {
+            return false;
+        }
+        if (slot >= CYAN_SLOT && slot <= BLACK_SLOT) {
+            return isAllowedDyeForSlot(slot, stack);
+        }
+        return slot == EMPTY_MAP_SLOT && stack.is(Items.PAPER);
+    }
+
+    @Override
+    public boolean canTakeItemThroughFace(int slot, ItemStack stack, Direction side) {
+        return side == Direction.DOWN && slot == OUTPUT_SLOT;
     }
 
     @Override
@@ -115,10 +146,6 @@ public class PainterTableBlockEntity extends BaseContainerBlockEntity {
         super.loadAdditional(tag, registries);
         this.items = NonNullList.withSize(CONTAINER_SIZE, ItemStack.EMPTY);
         ContainerHelper.loadAllItems(tag, this.items, registries);
-        this.cyanStored = clampStored(tag.getInt("CyanStored"));
-        this.magentaStored = clampStored(tag.getInt("MagentaStored"));
-        this.yellowStored = clampStored(tag.getInt("YellowStored"));
-        this.blackStored = clampStored(tag.getInt("BlackStored"));
         this.selectedWidth = clampSize(tag.getInt("SelectedWidth"));
         this.selectedHeight = clampSize(tag.getInt("SelectedHeight"));
         this.improveImageEnabled = !tag.contains("ImproveImageEnabled") || tag.getBoolean("ImproveImageEnabled");
@@ -133,6 +160,7 @@ public class PainterTableBlockEntity extends BaseContainerBlockEntity {
         this.drawImproveImage = false;
         this.drawLinkHash = "";
         this.drawImageLabel = "";
+        this.drawTileOrder = new int[0];
         this.drawImage = null;
         this.drawingPlayer = null;
     }
@@ -141,10 +169,6 @@ public class PainterTableBlockEntity extends BaseContainerBlockEntity {
     protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.saveAdditional(tag, registries);
         ContainerHelper.saveAllItems(tag, this.items, registries);
-        tag.putInt("CyanStored", this.cyanStored);
-        tag.putInt("MagentaStored", this.magentaStored);
-        tag.putInt("YellowStored", this.yellowStored);
-        tag.putInt("BlackStored", this.blackStored);
         tag.putInt("SelectedWidth", this.selectedWidth);
         tag.putInt("SelectedHeight", this.selectedHeight);
         tag.putBoolean("ImproveImageEnabled", this.improveImageEnabled);
@@ -161,43 +185,29 @@ public class PainterTableBlockEntity extends BaseContainerBlockEntity {
     }
 
     public int getStoredDyeForSlot(int slot) {
-        return switch (slot) {
-            case CYAN_SLOT -> this.cyanStored;
-            case MAGENTA_SLOT -> this.magentaStored;
-            case YELLOW_SLOT -> this.yellowStored;
-            case BLACK_SLOT -> this.blackStored;
-            default -> 0;
-        };
-    }
-
-    public int addStoredDyeForSlot(int slot, int amount) {
-        if (amount <= 0) {
+        ItemStack stack = this.items.get(slot);
+        if (!isAllowedDyeForSlot(slot, stack)) {
             return 0;
         }
-        int current = getStoredDyeForSlot(slot);
-        int accepted = Math.min(MAX_STORED_DYE - current, amount);
-        if (accepted <= 0) {
-            return 0;
-        }
-        setStoredDyeForSlot(slot, current + accepted);
-        return accepted;
+        return stack.getCount();
     }
 
     public boolean hasRequiredDyes(int amountPerColor) {
-        return this.cyanStored >= amountPerColor
-            && this.magentaStored >= amountPerColor
-            && this.yellowStored >= amountPerColor
-            && this.blackStored >= amountPerColor;
+        return getStoredDyeForSlot(CYAN_SLOT) >= amountPerColor
+            && getStoredDyeForSlot(MAGENTA_SLOT) >= amountPerColor
+            && getStoredDyeForSlot(YELLOW_SLOT) >= amountPerColor
+            && getStoredDyeForSlot(BLACK_SLOT) >= amountPerColor;
     }
 
     public boolean consumeRequiredDyes(int amountPerColor) {
         if (!hasRequiredDyes(amountPerColor)) {
             return false;
         }
-        this.cyanStored -= amountPerColor;
-        this.magentaStored -= amountPerColor;
-        this.yellowStored -= amountPerColor;
-        this.blackStored -= amountPerColor;
+
+        consumeDyeFromSlot(CYAN_SLOT, amountPerColor);
+        consumeDyeFromSlot(MAGENTA_SLOT, amountPerColor);
+        consumeDyeFromSlot(YELLOW_SLOT, amountPerColor);
+        consumeDyeFromSlot(BLACK_SLOT, amountPerColor);
         setChanged();
         return true;
     }
@@ -212,6 +222,14 @@ public class PainterTableBlockEntity extends BaseContainerBlockEntity {
 
     public int getDrawTotalMaps() {
         return this.drawTotalMaps;
+    }
+
+    public int getDrawCurrentMapTicks() {
+        return this.drawCurrentMapTicks;
+    }
+
+    public static int getDrawTotalTicks() {
+        return DRAW_TOTAL_TICKS;
     }
 
     public int getDrawWidth() {
@@ -249,19 +267,34 @@ public class PainterTableBlockEntity extends BaseContainerBlockEntity {
         setChanged();
     }
 
-    public boolean startDrawing(BufferedImage image, String imageLabel, String linkHash, int width, int height, boolean improveImage, @Nullable UUID playerId) {
+    public boolean startDrawing(
+        BufferedImage image,
+        String imageLabel,
+        String linkHash,
+        int width,
+        int height,
+        int[] tileOrder,
+        boolean improveImage,
+        @Nullable UUID playerId
+    ) {
         if (this.drawing || image == null || width <= 0 || height <= 0) {
+            return false;
+        }
+        int max = width * height;
+        int[] sanitized = sanitizeTileOrder(tileOrder, max);
+        if (sanitized.length <= 0) {
             return false;
         }
         this.drawing = true;
         this.drawCurrentMapTicks = 0;
-        this.drawTotalMaps = width * height;
+        this.drawTotalMaps = sanitized.length;
         this.drawCompletedMaps = 0;
         this.drawWidth = width;
         this.drawHeight = height;
         this.drawImproveImage = improveImage;
         this.drawLinkHash = linkHash == null ? "" : linkHash;
         this.drawImageLabel = imageLabel == null ? "" : imageLabel;
+        this.drawTileOrder = sanitized;
         this.drawImage = image;
         this.drawingPlayer = playerId;
         setChanged();
@@ -278,10 +311,6 @@ public class PainterTableBlockEntity extends BaseContainerBlockEntity {
 
     public static void serverTick(Level level, BlockPos pos, BlockState state, PainterTableBlockEntity blockEntity) {
         boolean changed = false;
-        changed |= blockEntity.absorbOneDye(PainterTableBlockEntity.CYAN_SLOT);
-        changed |= blockEntity.absorbOneDye(PainterTableBlockEntity.MAGENTA_SLOT);
-        changed |= blockEntity.absorbOneDye(PainterTableBlockEntity.YELLOW_SLOT);
-        changed |= blockEntity.absorbOneDye(PainterTableBlockEntity.BLACK_SLOT);
 
         if (blockEntity.drawing) {
             changed |= blockEntity.tickDrawing((ServerLevel) level);
@@ -303,15 +332,28 @@ public class PainterTableBlockEntity extends BaseContainerBlockEntity {
             return false;
         }
 
+        if (!hasRequiredDyes(1) || !hasPaperForCurrentMap()) {
+            // Do not advance progress while waiting for missing resources.
+            return false;
+        }
+
         this.drawCurrentMapTicks++;
         if (this.drawCurrentMapTicks < DRAW_TOTAL_TICKS) {
             return false;
         }
         this.drawCurrentMapTicks = 0;
+        if (!consumePaperForCurrentMap()) {
+            return false;
+        }
 
-        int index = this.drawCompletedMaps;
-        int tileX = index % this.drawWidth;
-        int tileY = index / this.drawWidth;
+        int orderIndex = this.drawCompletedMaps;
+        if (orderIndex < 0 || orderIndex >= this.drawTileOrder.length) {
+            resetDrawingState();
+            return true;
+        }
+        int tileIndex = this.drawTileOrder[orderIndex];
+        int tileX = tileIndex % this.drawWidth;
+        int tileY = tileIndex / this.drawWidth;
         ItemStack result = MapItem.create(level, this.worldPosition.getX(), this.worldPosition.getZ(), (byte) 0, false, false);
         MapItemSavedData mapData = MapItem.getSavedData(result, level);
         if (mapData == null) {
@@ -334,14 +376,17 @@ public class PainterTableBlockEntity extends BaseContainerBlockEntity {
         if (this.drawWidth == 1 && this.drawHeight == 1) {
             result.set(DataComponents.CUSTOM_NAME, Component.literal("Map Art: " + this.drawLinkHash));
         } else {
-            int order = this.drawCompletedMaps + 1;
-            result.set(DataComponents.CUSTOM_NAME, Component.literal("Map Art: " + this.drawLinkHash + " [" + order + "/" + this.drawTotalMaps + "]"));
+            int fullOrder = tileIndex + 1;
+            int fullTotal = this.drawWidth * this.drawHeight;
+            result.set(DataComponents.CUSTOM_NAME, Component.literal("Map Art: " + this.drawLinkHash + " [" + fullOrder + "/" + fullTotal + "]"));
         }
 
+        consumeRequiredDyes(1);
         this.items.set(OUTPUT_SLOT, result);
         this.drawCompletedMaps++;
 
         if (this.drawCompletedMaps >= this.drawTotalMaps) {
+            clearSketchSelectionOnFinish();
             notifyFinished(level);
             resetDrawingState();
         }
@@ -356,30 +401,19 @@ public class PainterTableBlockEntity extends BaseContainerBlockEntity {
         }
     }
 
+    private void notifyDrawResourcesRuntime(ServerLevel level) {
+        ServerPlayer player = resolveDrawingPlayer(level);
+        if (player != null) {
+            player.displayClientMessage(Component.translatable("message.paintertable.not_enough_resources_runtime"), true);
+        }
+    }
+
     @Nullable
     private ServerPlayer resolveDrawingPlayer(ServerLevel level) {
         if (this.drawingPlayer == null || level.getServer() == null) {
             return null;
         }
         return level.getServer().getPlayerList().getPlayer(this.drawingPlayer);
-    }
-
-    private void setStoredDyeForSlot(int slot, int value) {
-        int clamped = clampStored(value);
-        switch (slot) {
-            case CYAN_SLOT -> this.cyanStored = clamped;
-            case MAGENTA_SLOT -> this.magentaStored = clamped;
-            case YELLOW_SLOT -> this.yellowStored = clamped;
-            case BLACK_SLOT -> this.blackStored = clamped;
-            default -> {
-                return;
-            }
-        }
-        setChanged();
-    }
-
-    private static int clampStored(int value) {
-        return Math.max(0, Math.min(MAX_STORED_DYE, value));
     }
 
     private static int clampSize(int value) {
@@ -389,20 +423,33 @@ public class PainterTableBlockEntity extends BaseContainerBlockEntity {
         return Math.min(16, value);
     }
 
-    private boolean absorbOneDye(int slot) {
+    private void consumeDyeFromSlot(int slot, int amount) {
         ItemStack stack = this.items.get(slot);
-        if (stack.isEmpty() || !isAllowedDyeForSlot(slot, stack)) {
-            return false;
+        if (stack.isEmpty() || !isAllowedDyeForSlot(slot, stack) || amount <= 0) {
+            return;
         }
-        int accepted = addStoredDyeForSlot(slot, 1);
-        if (accepted <= 0) {
-            return false;
-        }
-        stack.shrink(1);
+        stack.shrink(amount);
         if (stack.isEmpty()) {
             this.items.set(slot, ItemStack.EMPTY);
         }
+    }
+
+    private boolean consumePaperForCurrentMap() {
+        ItemStack paper = this.items.get(EMPTY_MAP_SLOT);
+        if (!paper.is(Items.PAPER) || paper.getCount() <= 0) {
+            return false;
+        }
+        paper.shrink(1);
+        if (paper.isEmpty()) {
+            this.items.set(EMPTY_MAP_SLOT, ItemStack.EMPTY);
+        }
+        setChanged();
         return true;
+    }
+
+    private boolean hasPaperForCurrentMap() {
+        ItemStack paper = this.items.get(EMPTY_MAP_SLOT);
+        return paper.is(Items.PAPER) && paper.getCount() > 0;
     }
 
     private void resetDrawingState() {
@@ -415,7 +462,55 @@ public class PainterTableBlockEntity extends BaseContainerBlockEntity {
         this.drawImproveImage = false;
         this.drawLinkHash = "";
         this.drawImageLabel = "";
+        this.drawTileOrder = new int[0];
         this.drawImage = null;
         this.drawingPlayer = null;
+    }
+
+    private void clearSketchSelectionOnFinish() {
+        ItemStack input = this.items.get(URL_SLOT);
+        if (input.isEmpty()) {
+            return;
+        }
+        ItemStack sketch = input.is(ModBlocks.SKETCH.get())
+            ? input
+            : (input.is(ModBlocks.SKETCH_BOOK.get()) ? SketchBookData.getPage(input, SketchBookData.getCurrentPage(input)) : ItemStack.EMPTY);
+        if (sketch.isEmpty()) {
+            return;
+        }
+        String selection = sketch.get(ModDataComponents.SKETCH_SELECTION);
+        if (selection == null || selection.isBlank()) {
+            return;
+        }
+        sketch.remove(ModDataComponents.SKETCH_SELECTION);
+        if (input.is(ModBlocks.SKETCH_BOOK.get())) {
+            SketchBookData.setPage(input, SketchBookData.getCurrentPage(input), sketch);
+        }
+        setChanged();
+    }
+
+    private static int[] sanitizeTileOrder(@Nullable int[] tileOrder, int maxExclusive) {
+        if (maxExclusive <= 0) {
+            return new int[0];
+        }
+        if (tileOrder == null || tileOrder.length == 0) {
+            int[] all = new int[maxExclusive];
+            for (int i = 0; i < maxExclusive; i++) {
+                all[i] = i;
+            }
+            return all;
+        }
+        java.util.LinkedHashSet<Integer> unique = new java.util.LinkedHashSet<>();
+        for (int index : tileOrder) {
+            if (index >= 0 && index < maxExclusive) {
+                unique.add(index);
+            }
+        }
+        int[] out = new int[unique.size()];
+        int i = 0;
+        for (int value : unique) {
+            out[i++] = value;
+        }
+        return out;
     }
 }

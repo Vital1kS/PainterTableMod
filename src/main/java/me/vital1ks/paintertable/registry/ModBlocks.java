@@ -2,7 +2,8 @@ package me.vital1ks.paintertable.registry;
 
 import me.vital1ks.paintertable.PainterTable;
 import me.vital1ks.paintertable.block.PainterTableBlock;
-import net.minecraft.core.registries.Registries;
+import me.vital1ks.paintertable.item.PencilItem;
+import me.vital1ks.paintertable.item.SketchBookItem;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
@@ -24,6 +25,26 @@ public final class ModBlocks {
     public static final DeferredItem<Item> PAINTER_TABLE_ITEM = ITEMS.register(
         "painter_table",
         () -> new BlockItem(PAINTER_TABLE.get(), new Item.Properties())
+    );
+
+    public static final DeferredItem<Item> PENCIL = ITEMS.register(
+        "pencil",
+        () -> new PencilItem(new Item.Properties().durability(64))
+    );
+
+    public static final DeferredItem<Item> SKETCH = ITEMS.register(
+        "sketch",
+        () -> new Item(new Item.Properties().stacksTo(1))
+    );
+
+    public static final DeferredItem<Item> SKETCH_BOOK = ITEMS.register(
+        "sketch_book",
+        () -> new SketchBookItem(new Item.Properties().stacksTo(1))
+    );
+
+    public static final DeferredItem<Item> DENSE_PAPER = ITEMS.register(
+        "dense_paper",
+        () -> new Item(new Item.Properties())
     );
 
     private ModBlocks() {

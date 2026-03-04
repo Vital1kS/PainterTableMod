@@ -5,8 +5,11 @@ import me.vital1ks.paintertable.PainterTable;
 import me.vital1ks.paintertable.block.entity.PainterTableBlockEntity;
 import me.vital1ks.paintertable.image.MapArtImageService;
 import me.vital1ks.paintertable.image.MapPaletteQuantizer;
+import me.vital1ks.paintertable.item.SketchBookData;
+import me.vital1ks.paintertable.network.UpdateSketchSelectionPayload;
+import me.vital1ks.paintertable.registry.ModBlocks;
+import me.vital1ks.paintertable.registry.ModDataComponents;
 import net.minecraft.Util;
-import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
@@ -15,26 +18,48 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.entity.player.Inventory;
+import net.neoforged.neoforge.network.PacketDistributor;
 
+import javax.annotation.Nullable;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
 import java.awt.image.BufferedImage;
 import java.util.Collections;
+import java.util.LinkedHashSet;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
+import java.util.function.BooleanSupplier;
+import java.util.function.IntSupplier;
 
 public class PainterTableScreen extends AbstractContainerScreen<PainterTableMenu> {
-    private static final ResourceLocation CONTAINER_TEXTURE = ResourceLocation.withDefaultNamespace("textures/gui/container/generic_54.png");
-    private static final int DYE_CAPACITY = 100;
-    private static final int PREVIEW_PANEL_W = 100;
-    private static final int PREVIEW_PANEL_H = 100;
-    private static final int PREVIEW_INNER_W = 88;
-    private static final int PREVIEW_INNER_H = 88;
+    private static final ResourceLocation CONTAINER_TEXTURE = ResourceLocation.fromNamespaceAndPath(PainterTable.MODID, "textures/gui/painter_table.png");
+    private static final int PREVIEW_PANEL_W = 96;
+    private static final int PREVIEW_PANEL_H = 96;
+    private static final int PREVIEW_INNER_W = 96;
+    private static final int PREVIEW_INNER_H = 96;
     private static final int PREVIEW_PIXELS_PER_MAP = 128;
     private static final int PREVIEW_CANVAS_RES = 2048;
     private static final int PREVIEW_MAX_SIDE = 2048;
+    private static final int PREVIEW_GRID_COLOR = 0xC0000000;
     private static final int PREVIEW_CACHE_LIMIT = 2;
+    private static final int PROGRESS_U = 0;
+    private static final int PROGRESS_V = 228;
+    private static final int PROGRESS_W = 24;
+    private static final int PROGRESS_H = 17;
+    private static final int PROGRESS_X = 80;
+    private static final int PROGRESS_Y = 40;
+    private static final int GUI_BUTTON_TEX_Y = 206;
+    private static final int GUI_BUTTON_U_NORMAL = 0;
+    private static final int GUI_BUTTON_U_DISABLED = 44;
+    private static final int GUI_BUTTON_U_HOVER = 66;
+    private static final int GUI_ICON_U_HEIGHT = 88;
+    private static final int GUI_ICON_U_WIDTH = 111;
+    private static final int GUI_ICON_U_DRAW = 134;
+    private static final int GUI_ICON_U_CANCEL = 157;
+    private static final int GUI_BUTTON_SIZE = 22;
     private static final Map<String, PreviewData> PREVIEW_CACHE = Collections.synchronizedMap(new LinkedHashMap<>(32, 0.75f, true) {
         @Override
         protected boolean removeEldestEntry(Map.Entry<String, PreviewData> eldest) {
@@ -42,11 +67,8 @@ public class PainterTableScreen extends AbstractContainerScreen<PainterTableMenu
         }
     });
 
-    private Button widthMinusButton;
-    private Button widthPlusButton;
-    private Button heightMinusButton;
-    private Button heightPlusButton;
-    private Button ditherButton;
+    private Button heightButton;
+    private Button widthButton;
     private Button drawButton;
     private CompletableFuture<PreviewData> previewFuture;
     private String previewRequestKey = "";
@@ -63,8 +85,8 @@ public class PainterTableScreen extends AbstractContainerScreen<PainterTableMenu
 
     public PainterTableScreen(PainterTableMenu menu, Inventory playerInventory, Component title) {
         super(menu, playerInventory, title);
-        this.imageWidth = 176;
-        this.imageHeight = 168;
+        this.imageWidth = 256;
+        this.imageHeight = 206;
         this.inventoryLabelY = this.imageHeight - 94;
     }
 
@@ -75,35 +97,35 @@ public class PainterTableScreen extends AbstractContainerScreen<PainterTableMenu
         int x = this.leftPos;
         int y = this.topPos;
 
-        this.widthMinusButton = this.addRenderableWidget(
-            Button.builder(Component.literal("-"), b -> sendMenuButton(PainterTableMenu.BUTTON_WIDTH_MINUS))
-                .bounds(x + 10, y + 54, 20, 20)
-                .build()
+        this.heightButton = this.addRenderableWidget(
+            new GuiTextureButton(
+                x + 11,
+                y + 84,
+                GUI_ICON_U_HEIGHT,
+                b -> sendMenuButton(PainterTableMenu.BUTTON_HEIGHT_PLUS),
+                b -> sendMenuButton(PainterTableMenu.BUTTON_HEIGHT_MINUS),
+                () -> !this.menu.isDrawing() && this.menu.hasSketchInSlot()
+            )
         );
-        this.widthPlusButton = this.addRenderableWidget(
-            Button.builder(Component.literal("+"), b -> sendMenuButton(PainterTableMenu.BUTTON_WIDTH_PLUS))
-                .bounds(x + 32, y + 54, 20, 20)
-                .build()
-        );
-        this.heightMinusButton = this.addRenderableWidget(
-            Button.builder(Component.literal("-"), b -> sendMenuButton(PainterTableMenu.BUTTON_HEIGHT_MINUS))
-                .bounds(x + 68, y + 54, 20, 20)
-                .build()
-        );
-        this.heightPlusButton = this.addRenderableWidget(
-            Button.builder(Component.literal("+"), b -> sendMenuButton(PainterTableMenu.BUTTON_HEIGHT_PLUS))
-                .bounds(x + 90, y + 54, 20, 20)
-                .build()
-        );
-        this.ditherButton = this.addRenderableWidget(
-            Button.builder(Component.empty(), b -> sendMenuButton(PainterTableMenu.BUTTON_DITHER_TOGGLE))
-                .bounds(x + 114, y + 54, 24, 20)
-                .build()
+        this.widthButton = this.addRenderableWidget(
+            new GuiTextureButton(
+                x + 41,
+                y + 84,
+                GUI_ICON_U_WIDTH,
+                b -> sendMenuButton(PainterTableMenu.BUTTON_WIDTH_PLUS),
+                b -> sendMenuButton(PainterTableMenu.BUTTON_WIDTH_MINUS),
+                () -> !this.menu.isDrawing() && this.menu.hasSketchInSlot()
+            )
         );
         this.drawButton = this.addRenderableWidget(
-            Button.builder(Component.translatable("ui.paintertable.draw_button"), b -> sendMenuButton(PainterTableMenu.BUTTON_DRAW))
-                .bounds(x + 142, y + 54, 28, 20)
-                .build()
+            new GuiTextureButton(
+                x + 117,
+                y + 84,
+                () -> this.menu.isDrawing() ? GUI_ICON_U_CANCEL : GUI_ICON_U_DRAW,
+                b -> sendMenuButton(PainterTableMenu.BUTTON_DRAW),
+                null,
+                () -> true
+            )
         );
     }
 
@@ -117,75 +139,24 @@ public class PainterTableScreen extends AbstractContainerScreen<PainterTableMenu
     protected void renderBg(GuiGraphics guiGraphics, float partialTick, int mouseX, int mouseY) {
         int x = (this.width - this.imageWidth) / 2;
         int y = (this.height - this.imageHeight) / 2;
-        int previewPanelX = x + this.imageWidth + 8;
-        int previewPanelY = y + 4;
+        int previewPanelX = x + 149;
+        int previewPanelY = y + 9;
 
         guiGraphics.fill(x - 4, y - 4, x + this.imageWidth + 4, y + this.imageHeight + 4, 0xAA101318);
-        guiGraphics.fill(x + 6, y + 52, x + this.imageWidth - 6, y + 76, 0x66385A72);
+        guiGraphics.blit(CONTAINER_TEXTURE, x, y, 0, 0, this.imageWidth, this.imageHeight);
+        renderDrawProgress(guiGraphics, x + PROGRESS_X, y + PROGRESS_Y);
 
-        guiGraphics.blit(CONTAINER_TEXTURE, x, y, 0, 0, this.imageWidth, 71);
-        guiGraphics.blit(CONTAINER_TEXTURE, x, y + 71, 0, 126, this.imageWidth, 96);
-
-        renderDyeBar(guiGraphics, x + 22, y + 26, this.menu.getStoredCyan(), 0xFF35D6D2);
-        renderDyeBar(guiGraphics, x + 40, y + 26, this.menu.getStoredMagenta(), 0xFFD53ACD);
-        renderDyeBar(guiGraphics, x + 58, y + 26, this.menu.getStoredYellow(), 0xFFE7D53A);
-        renderDyeBar(guiGraphics, x + 76, y + 26, this.menu.getStoredBlack(), 0xFF303030);
-
-        guiGraphics.fill(previewPanelX, previewPanelY, previewPanelX + PREVIEW_PANEL_W, previewPanelY + PREVIEW_PANEL_H, 0xD0121418);
-        guiGraphics.fill(previewPanelX + 1, previewPanelY + 1, previewPanelX + PREVIEW_PANEL_W - 1, previewPanelY + PREVIEW_PANEL_H - 1, 0xFF222931);
-
-        renderPreviewTexture(guiGraphics, previewPanelX + 6, previewPanelY + 8);
-    }
-
-    private void renderDyeBar(GuiGraphics guiGraphics, int x, int y, int stored, int fillColor) {
-        int barWidth = 3;
-        int barHeight = 16;
-        int clamped = Math.max(0, Math.min(DYE_CAPACITY, stored));
-        int fillHeight = (int) Math.round((clamped / (double) DYE_CAPACITY) * barHeight);
-
-        guiGraphics.fill(x, y, x + barWidth, y + barHeight, 0xFF1A1E24);
-        if (fillHeight > 0) {
-            guiGraphics.fill(x, y + (barHeight - fillHeight), x + barWidth, y + barHeight, fillColor);
-        }
+        renderPreviewTexture(guiGraphics, previewPanelX, previewPanelY);
     }
 
     @Override
     protected void renderLabels(GuiGraphics guiGraphics, int mouseX, int mouseY) {
-        guiGraphics.drawString(this.font, Component.translatable("container.paintertable.painter_table").withStyle(ChatFormatting.AQUA), this.titleLabelX, this.titleLabelY, 0xFFFFFF, false);
-        guiGraphics.drawString(this.font, Component.literal("CMYK"), 10, 10, 0xA7D9FF, false);
-        guiGraphics.drawString(this.font, Component.literal("URL"), 101, 10, 0xA7D9FF, false);
-        guiGraphics.drawString(this.font, Component.literal("Result"), 147, 10, 0xA7D9FF, false);
-        guiGraphics.drawString(this.font, Component.literal("W:" + this.menu.getSelectedWidth()), 10, 46, 0xD7E5EF, false);
-        guiGraphics.drawString(this.font, Component.literal("H:" + this.menu.getSelectedHeight()), 68, 46, 0xD7E5EF, false);
-        guiGraphics.drawString(this.font, this.playerInventoryTitle, this.inventoryLabelX, this.inventoryLabelY, 0x404040, false);
-        guiGraphics.drawString(this.font, Component.literal("Preview"), this.imageWidth + 14, 8, 0xD7E5EF, false);
-        if (this.previewError != null && !this.previewError.isBlank()) {
-            guiGraphics.drawString(this.font, Component.literal("No image"), this.imageWidth + 18, 20, 0xE07070, false);
-        }
+        guiGraphics.drawString(this.font, Component.translatable("container.paintertable.painter_table"), this.titleLabelX, this.titleLabelY, 0x404040, false);
+        guiGraphics.drawString(this.font, this.playerInventoryTitle, this.inventoryLabelX + 38, this.inventoryLabelY, 0x404040, false);
     }
 
     @Override
     public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
-        boolean drawing = this.menu.isDrawing();
-        if (this.ditherButton != null) {
-            this.ditherButton.setMessage(Component.literal(this.menu.isImproveImageEnabled() ? "ON" : "OFF"));
-            this.ditherButton.active = !drawing;
-        }
-        if (this.drawButton != null) {
-            this.drawButton.setMessage(Component.literal(drawing ? "Cancel" : "Draw"));
-        }
-        if (this.widthMinusButton != null) {
-            this.widthMinusButton.active = !drawing;
-        }
-        if (this.widthPlusButton != null) {
-            this.widthPlusButton.active = !drawing;
-        }
-        if (this.heightMinusButton != null) {
-            this.heightMinusButton.active = !drawing;
-        }
-        if (this.heightPlusButton != null) {
-            this.heightPlusButton.active = !drawing;
-        }
         updatePreviewState();
         this.renderBackground(guiGraphics, mouseX, mouseY, partialTick);
         super.render(guiGraphics, mouseX, mouseY, partialTick);
@@ -208,11 +179,13 @@ public class PainterTableScreen extends AbstractContainerScreen<PainterTableMenu
         }
 
         ItemStack urlStack = this.menu.getSlot(PainterTableBlockEntity.URL_SLOT).getItem();
+        String imageId = PainterTableMenu.extractImageIdFromSketch(urlStack);
         String url = PainterTableMenu.extractUrlFromPaper(urlStack);
         int mapW = Math.max(1, this.menu.isDrawing() ? this.menu.getDrawWidth() : this.menu.getSelectedWidth());
         int mapH = Math.max(1, this.menu.isDrawing() ? this.menu.getDrawHeight() : this.menu.getSelectedHeight());
         boolean dither = this.menu.isImproveImageEnabled();
-        String key = (url == null ? "" : url) + "|" + mapW + "|" + mapH + "|" + (dither ? "1" : "0");
+        String imageSourceKey = imageId == null ? (url == null ? "" : url) : ("id:" + imageId);
+        String key = imageSourceKey + "|" + mapW + "|" + mapH + "|" + (dither ? "1" : "0");
 
         if (!key.equals(this.previewRequestKey)) {
             this.previewRequestKey = key;
@@ -233,7 +206,7 @@ public class PainterTableScreen extends AbstractContainerScreen<PainterTableMenu
                 return;
             }
             final String requestKey = this.previewRequestKey;
-            this.previewFuture = CompletableFuture.supplyAsync(() -> loadPreview(requestKey, url, mapW, mapH, dither), Util.backgroundExecutor());
+            this.previewFuture = CompletableFuture.supplyAsync(() -> loadPreview(requestKey, imageId, url, mapW, mapH, dither), Util.backgroundExecutor());
         }
 
         if (this.previewFuture != null && this.previewFuture.isDone()) {
@@ -263,15 +236,24 @@ public class PainterTableScreen extends AbstractContainerScreen<PainterTableMenu
         }
     }
 
-    private PreviewData loadPreview(String key, String url, int mapsX, int mapsY, boolean dither) {
+    private PreviewData loadPreview(String key, String imageId, String url, int mapsX, int mapsY, boolean dither) {
         int targetW = Math.max(1, Math.min(PREVIEW_MAX_SIDE, mapsX * PREVIEW_PIXELS_PER_MAP));
         int targetH = Math.max(1, Math.min(PREVIEW_MAX_SIDE, mapsY * PREVIEW_PIXELS_PER_MAP));
 
-        MapArtImageService.UrlLoadResult loaded = MapArtImageService.loadScaledImageFromUrlDetailed(url, targetW, targetH);
-        if (loaded.image() == null) {
-            return PreviewData.error(key, loaded.error() == null ? "load_failed" : loaded.error());
+        BufferedImage loadedImage;
+        if (imageId != null && !imageId.isBlank()) {
+            loadedImage = MapArtImageService.loadScaledCachedImage(imageId, targetW, targetH);
+            if (loadedImage == null) {
+                return PreviewData.error(key, "cache_miss");
+            }
+        } else {
+            MapArtImageService.UrlLoadResult loaded = MapArtImageService.loadScaledImageFromUrlDetailed(url, targetW, targetH);
+            if (loaded.image() == null) {
+                return PreviewData.error(key, loaded.error() == null ? "load_failed" : loaded.error());
+            }
+            loadedImage = loaded.image();
         }
-        BufferedImage quantized = MapPaletteQuantizer.quantizeForPreview(loaded.image(), dither);
+        BufferedImage quantized = MapPaletteQuantizer.quantizeForPreview(loadedImage, dither);
         CanvasBuild canvasBuild = buildPreviewCanvas(quantized, PREVIEW_CANVAS_RES, PREVIEW_CANVAS_RES);
         BufferedImage canvas = canvasBuild.image();
         int[] argb = canvas.getRGB(0, 0, canvas.getWidth(), canvas.getHeight(), null, 0, canvas.getWidth());
@@ -311,11 +293,15 @@ public class PainterTableScreen extends AbstractContainerScreen<PainterTableMenu
         }
         int mapsX = Math.max(1, this.menu.isDrawing() ? this.menu.getDrawWidth() : this.menu.getSelectedWidth());
         int mapsY = Math.max(1, this.menu.isDrawing() ? this.menu.getDrawHeight() : this.menu.getSelectedHeight());
-        int cell = Math.max(1, Math.min(PREVIEW_INNER_W / mapsX, PREVIEW_INNER_H / mapsY));
-        int drawW = Math.max(1, cell * mapsX);
-        int drawH = Math.max(1, cell * mapsY);
-        int drawX = x + (PREVIEW_INNER_W - drawW) / 2;
-        int drawY = y + (PREVIEW_INNER_H - drawH) / 2;
+        PreviewGrid grid = buildPreviewGrid(x, y, mapsX, mapsY);
+        int cell = grid.cell();
+        int drawW = grid.drawW();
+        int drawH = grid.drawH();
+        int drawX = grid.drawX();
+        int drawY = grid.drawY();
+        ItemStack sketch = this.menu.getSlot(PainterTableBlockEntity.URL_SLOT).getItem();
+        List<Integer> selectedTiles = PainterTableMenu.getSelectedTileIndexes(sketch, mapsX, mapsY);
+        List<Integer> drawOrder = selectedTiles.isEmpty() ? buildFullOrder(mapsX, mapsY) : selectedTiles;
 
         guiGraphics.enableScissor(x, y, x + PREVIEW_INNER_W, y + PREVIEW_INNER_H);
         guiGraphics.pose().pushPose();
@@ -327,8 +313,12 @@ public class PainterTableScreen extends AbstractContainerScreen<PainterTableMenu
         if (this.menu.isDrawing()) {
             int completed = Math.max(0, Math.min(this.menu.getDrawCompletedMaps(), this.menu.getDrawTotalMaps()));
             for (int i = 0; i < completed; i++) {
-                int tileX = i % mapsX;
-                int tileY = i / mapsX;
+                if (i >= drawOrder.size()) {
+                    break;
+                }
+                int tileIndex = drawOrder.get(i);
+                int tileX = tileIndex % mapsX;
+                int tileY = tileIndex / mapsX;
                 int x0 = drawX + tileX * cell;
                 int y0 = drawY + tileY * cell;
                 guiGraphics.fill(x0, y0, x0 + cell, y0 + cell, 0x6633FF66);
@@ -337,17 +327,102 @@ public class PainterTableScreen extends AbstractContainerScreen<PainterTableMenu
 
         for (int gx = 1; gx < mapsX; gx++) {
             int px = drawX + (gx * drawW) / mapsX;
-            guiGraphics.fill(px, drawY, px + 1, drawY + drawH, 0xC0000000);
+            guiGraphics.fill(px, drawY, px + 1, drawY + drawH, PREVIEW_GRID_COLOR);
         }
         for (int gy = 1; gy < mapsY; gy++) {
             int py = drawY + (gy * drawH) / mapsY;
-            guiGraphics.fill(drawX, py, drawX + drawW, py + 1, 0xC0000000);
+            guiGraphics.fill(drawX, py, drawX + drawW, py + 1, PREVIEW_GRID_COLOR);
         }
-        guiGraphics.fill(drawX, drawY, drawX + drawW, drawY + 1, 0xE0FFFFFF);
-        guiGraphics.fill(drawX, drawY + drawH - 1, drawX + drawW, drawY + drawH, 0xE0FFFFFF);
-        guiGraphics.fill(drawX, drawY, drawX + 1, drawY + drawH, 0xE0FFFFFF);
-        guiGraphics.fill(drawX + drawW - 1, drawY, drawX + drawW, drawY + drawH, 0xE0FFFFFF);
+        guiGraphics.fill(drawX, drawY, drawX + drawW, drawY + 1, PREVIEW_GRID_COLOR);
+        guiGraphics.fill(drawX, drawY + drawH - 1, drawX + drawW, drawY + drawH, PREVIEW_GRID_COLOR);
+        guiGraphics.fill(drawX, drawY, drawX + 1, drawY + drawH, PREVIEW_GRID_COLOR);
+        guiGraphics.fill(drawX + drawW - 1, drawY, drawX + drawW, drawY + drawH, PREVIEW_GRID_COLOR);
+
+        if (!selectedTiles.isEmpty()) {
+            for (int tileIndex : selectedTiles) {
+                int tileX = tileIndex % mapsX;
+                int tileY = tileIndex / mapsX;
+                int x0 = drawX + tileX * cell;
+                int y0 = drawY + tileY * cell;
+                guiGraphics.fill(x0, y0, x0 + cell, y0 + 1, 0xFF33CC66);
+                guiGraphics.fill(x0, y0 + cell - 1, x0 + cell, y0 + cell, 0xFF33CC66);
+                guiGraphics.fill(x0, y0, x0 + 1, y0 + cell, 0xFF33CC66);
+                guiGraphics.fill(x0 + cell - 1, y0, x0 + cell, y0 + cell, 0xFF33CC66);
+            }
+        }
         guiGraphics.disableScissor();
+    }
+
+    @Override
+    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (button == 0 && !this.menu.isDrawing() && handlePreviewSelectionClick(mouseX, mouseY)) {
+            return true;
+        }
+        return super.mouseClicked(mouseX, mouseY, button);
+    }
+
+    private boolean handlePreviewSelectionClick(double mouseX, double mouseY) {
+        ItemStack sketch = this.menu.getSlot(PainterTableBlockEntity.URL_SLOT).getItem();
+        if (sketch.isEmpty()) {
+            return false;
+        }
+        int x = this.leftPos + 149;
+        int y = this.topPos + 9;
+        int mapsX = Math.max(1, this.menu.getSelectedWidth());
+        int mapsY = Math.max(1, this.menu.getSelectedHeight());
+        PreviewGrid grid = buildPreviewGrid(x, y, mapsX, mapsY);
+        if (mouseX < grid.drawX() || mouseX >= grid.drawX() + grid.drawW() || mouseY < grid.drawY() || mouseY >= grid.drawY() + grid.drawH()) {
+            return false;
+        }
+        int localX = (int) (mouseX - grid.drawX());
+        int localY = (int) (mouseY - grid.drawY());
+        int tileX = Math.min(mapsX - 1, Math.max(0, localX / Math.max(1, grid.cell())));
+        int tileY = Math.min(mapsY - 1, Math.max(0, localY / Math.max(1, grid.cell())));
+        int tileIndex = tileY * mapsX + tileX;
+
+        Set<Integer> selected = new LinkedHashSet<>(PainterTableMenu.getSelectedTileIndexes(sketch, mapsX, mapsY));
+        if (!selected.add(tileIndex)) {
+            selected.remove(tileIndex);
+        }
+
+        String csv = PainterTableMenu.encodeSelectedTileIndexes(selected, mapsX, mapsY);
+        if (sketch.is(ModBlocks.SKETCH.get())) {
+            if (csv.isEmpty()) {
+                sketch.remove(ModDataComponents.SKETCH_SELECTION);
+            } else {
+                sketch.set(ModDataComponents.SKETCH_SELECTION, csv);
+            }
+        } else if (sketch.is(ModBlocks.SKETCH_BOOK.get())) {
+            ItemStack page = SketchBookData.getPage(sketch, SketchBookData.getCurrentPage(sketch));
+            if (!page.isEmpty()) {
+                if (csv.isEmpty()) {
+                    page.remove(ModDataComponents.SKETCH_SELECTION);
+                } else {
+                    page.set(ModDataComponents.SKETCH_SELECTION, csv);
+                }
+                SketchBookData.setPage(sketch, SketchBookData.getCurrentPage(sketch), page);
+            }
+        }
+        PacketDistributor.sendToServer(new UpdateSketchSelectionPayload(this.menu.containerId, csv));
+        return true;
+    }
+
+    private static PreviewGrid buildPreviewGrid(int x, int y, int mapsX, int mapsY) {
+        int cell = Math.max(1, Math.min(PREVIEW_INNER_W / mapsX, PREVIEW_INNER_H / mapsY));
+        int drawW = Math.max(1, cell * mapsX);
+        int drawH = Math.max(1, cell * mapsY);
+        int drawX = x + (PREVIEW_INNER_W - drawW) / 2;
+        int drawY = y + (PREVIEW_INNER_H - drawH) / 2;
+        return new PreviewGrid(drawX, drawY, drawW, drawH, cell);
+    }
+
+    private static List<Integer> buildFullOrder(int mapsX, int mapsY) {
+        int total = Math.max(1, mapsX * mapsY);
+        List<Integer> out = new java.util.ArrayList<>(total);
+        for (int i = 0; i < total; i++) {
+            out.add(i);
+        }
+        return out;
     }
 
     private void releasePreviewTexture() {
@@ -365,6 +440,18 @@ public class PainterTableScreen extends AbstractContainerScreen<PainterTableMenu
         this.previewSrcY = 0;
         this.previewSrcW = 0;
         this.previewSrcH = 0;
+    }
+
+    private void renderDrawProgress(GuiGraphics guiGraphics, int x, int y) {
+        if (!this.menu.isDrawing()) {
+            return;
+        }
+
+        float progress = Math.max(0.0F, Math.min(1.0F, this.menu.getDrawCurrentMapTicks() / (float) PainterTableBlockEntity.getDrawTotalTicks()));
+        int fill = Math.max(0, Math.min(PROGRESS_W, (int) Math.ceil(progress * PROGRESS_W)));
+        if (fill > 0) {
+            guiGraphics.blit(CONTAINER_TEXTURE, x, y, PROGRESS_U, PROGRESS_V, fill, PROGRESS_H);
+        }
     }
 
     private static CanvasBuild buildPreviewCanvas(BufferedImage source, int canvasWidth, int canvasHeight) {
@@ -400,5 +487,70 @@ public class PainterTableScreen extends AbstractContainerScreen<PainterTableMenu
     }
 
     private record CanvasBuild(BufferedImage image, int srcX, int srcY, int srcW, int srcH) {
+    }
+
+    private record PreviewGrid(int drawX, int drawY, int drawW, int drawH, int cell) {
+    }
+
+    private final class GuiTextureButton extends Button {
+        private final IntSupplier iconUSupplier;
+        @Nullable
+        private final OnPress rightPress;
+        private final BooleanSupplier activeSupplier;
+
+        private GuiTextureButton(
+            int x,
+            int y,
+            int iconU,
+            OnPress onPress,
+            @Nullable OnPress rightPress,
+            BooleanSupplier activeSupplier
+        ) {
+            this(x, y, () -> iconU, onPress, rightPress, activeSupplier);
+        }
+
+        private GuiTextureButton(
+            int x,
+            int y,
+            IntSupplier iconUSupplier,
+            OnPress onPress,
+            @Nullable OnPress rightPress,
+            BooleanSupplier activeSupplier
+        ) {
+            super(x, y, GUI_BUTTON_SIZE, GUI_BUTTON_SIZE, Component.empty(), onPress, DEFAULT_NARRATION);
+            this.iconUSupplier = iconUSupplier;
+            this.rightPress = rightPress;
+            this.activeSupplier = activeSupplier;
+        }
+
+        @Override
+        protected void renderWidget(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
+            this.active = this.activeSupplier.getAsBoolean();
+            int buttonU = GUI_BUTTON_U_NORMAL;
+            if (!this.active) {
+                buttonU = GUI_BUTTON_U_DISABLED;
+            } else if (this.isHovered) {
+                buttonU = GUI_BUTTON_U_HOVER;
+            }
+
+            guiGraphics.blit(CONTAINER_TEXTURE, this.getX(), this.getY(), buttonU, GUI_BUTTON_TEX_Y, GUI_BUTTON_SIZE, GUI_BUTTON_SIZE);
+            guiGraphics.blit(CONTAINER_TEXTURE, this.getX(), this.getY(), this.iconUSupplier.getAsInt(), GUI_BUTTON_TEX_Y, GUI_BUTTON_SIZE, GUI_BUTTON_SIZE);
+        }
+
+        @Override
+        public boolean mouseClicked(double mouseX, double mouseY, int button) {
+            if (!this.visible || !this.active || !this.isMouseOver(mouseX, mouseY)) {
+                return false;
+            }
+            if (button == 0) {
+                return super.mouseClicked(mouseX, mouseY, button);
+            }
+            if (button == 1 && this.rightPress != null) {
+                this.playDownSound(PainterTableScreen.this.minecraft.getSoundManager());
+                this.rightPress.onPress(this);
+                return true;
+            }
+            return false;
+        }
     }
 }
