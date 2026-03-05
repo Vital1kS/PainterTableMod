@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "C",
+    "W"
+  ],
+  "key": {
+    "C": {
+      "tag": "minecraft:coals"
+    },
+    "W": {
+      "tag": "minecraft:logs"
+    }
+  },
+  "result": {
+    "id": "paintertable:pencil",
+    "count": 1
+  }
+}

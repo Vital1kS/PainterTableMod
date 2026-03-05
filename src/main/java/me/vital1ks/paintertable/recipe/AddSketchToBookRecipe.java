@@ -71,7 +71,7 @@ public class AddSketchToBookRecipe extends CustomRecipe {
         if (book.isEmpty() || sketch.isEmpty()) {
             return null;
         }
-        if (SketchBookData.getStoredPageCount(book) >= SketchBookData.MAX_PAGES) {
+        if (SketchBookData.getStoredPageCount(book) >= SketchBookData.getMaxPages()) {
             return null;
         }
         return new Found(book, sketch);

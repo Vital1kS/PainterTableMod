@@ -23,4 +23,20 @@ public final class SketchBookPayloadHandler {
             menu.renameBook(payload.title());
         });
     }
+
+    public static void handleRenameSketchInBook(RenameSketchInBookPayload payload, IPayloadContext context) {
+        context.enqueueWork(() -> {
+            Player player = context.player();
+            if (player == null) {
+                return;
+            }
+            if (!(player.containerMenu instanceof SketchBookMenu menu)) {
+                return;
+            }
+            if (menu.containerId != payload.containerId()) {
+                return;
+            }
+            menu.renameCurrentSketch(payload.title());
+        });
+    }
 }

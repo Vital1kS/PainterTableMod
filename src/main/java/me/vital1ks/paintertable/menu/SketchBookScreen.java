@@ -16,6 +16,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
 import me.vital1ks.paintertable.network.RenameSketchBookPayload;
+import me.vital1ks.paintertable.network.RenameSketchInBookPayload;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 import java.awt.Graphics2D;
@@ -28,6 +29,8 @@ import java.util.concurrent.CompletableFuture;
 
 public class SketchBookScreen extends AbstractContainerScreen<SketchBookMenu> {
     private static final ResourceLocation BOOK_TEXTURE = ResourceLocation.withDefaultNamespace("textures/gui/book.png");
+    private static final int TITLE_FIELD_X = 37;
+    private static final int TITLE_FIELD_WIDTH = 108;
     private static final int PREVIEW_W = 90;
     private static final int PREVIEW_H = 90;
     private static final int PREVIEW_CACHE_LIMIT = 4;
@@ -45,10 +48,13 @@ public class SketchBookScreen extends AbstractContainerScreen<SketchBookMenu> {
     private PageButton prevPageButton;
     private PageButton nextPageButton;
     private EditBox titleBox;
+    private EditBox sketchTitleBox;
     private CompletableFuture<PreviewData> previewFuture;
     private String previewRequestKey = "";
     private String lastSyncedTitle = "";
+    private String lastSyncedSketchTitle = "";
     private boolean suppressTitleSync;
+    private boolean suppressSketchTitleSync;
     private ResourceLocation previewTextureId;
     private DynamicTexture previewTexture;
     private int previewWidth;
@@ -78,17 +84,34 @@ public class SketchBookScreen extends AbstractContainerScreen<SketchBookMenu> {
         this.nextPageButton = this.addRenderableWidget(
             new PageButton(x + 116, y + 159, true, b -> sendMenuButton(SketchBookMenu.BUTTON_NEXT_PAGE), true)
         );
-        this.titleBox = new EditBox(this.font, x + 42, y + 13, 78, 16, Component.translatable("ui.paintertable.sketch_book.rename"));
+        this.titleBox = new EditBox(this.font, x + TITLE_FIELD_X, y + 13, TITLE_FIELD_WIDTH, 16, Component.translatable("ui.paintertable.sketch_book.rename"));
         this.titleBox.setMaxLength(64);
         this.titleBox.setBordered(false);
+        this.titleBox.setTextColor(0x3F3F3F);
+        this.titleBox.setTextColorUneditable(0x3F3F3F);
+        this.titleBox.setTextShadow(false);
         this.titleBox.setHint(Component.translatable("ui.paintertable.sketch_book.rename"));
         this.titleBox.setResponder(this::onTitleChanged);
         this.addRenderableWidget(this.titleBox);
+        this.sketchTitleBox = new EditBox(this.font, x + TITLE_FIELD_X, y + 142, TITLE_FIELD_WIDTH, 16, Component.translatable("ui.paintertable.sketch_book.rename_sketch"));
+        this.sketchTitleBox.setMaxLength(64);
+        this.sketchTitleBox.setBordered(false);
+        this.sketchTitleBox.setTextColor(0x3F3F3F);
+        this.sketchTitleBox.setTextColorUneditable(0x3F3F3F);
+        this.sketchTitleBox.setTextShadow(false);
+        this.sketchTitleBox.setHint(Component.translatable("ui.paintertable.sketch_book.rename_sketch"));
+        this.sketchTitleBox.setResponder(this::onSketchTitleChanged);
+        this.addRenderableWidget(this.sketchTitleBox);
         String initialTitle = this.menu.getBookCustomTitle();
         this.suppressTitleSync = true;
         this.titleBox.setValue(initialTitle);
         this.suppressTitleSync = false;
         this.lastSyncedTitle = normalizeTitle(initialTitle);
+        String initialSketchTitle = this.menu.getCurrentSketchCustomTitle();
+        this.suppressSketchTitleSync = true;
+        this.sketchTitleBox.setValue(initialSketchTitle);
+        this.suppressSketchTitleSync = false;
+        this.lastSyncedSketchTitle = normalizeTitle(initialSketchTitle);
         updatePageButtons();
     }
 
@@ -129,6 +152,7 @@ public class SketchBookScreen extends AbstractContainerScreen<SketchBookMenu> {
     public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
         updatePreviewState();
         syncTitleFromMenu();
+        syncSketchTitleFromMenu();
         updatePageButtons();
         this.renderBackground(guiGraphics, mouseX, mouseY, partialTick);
         super.render(guiGraphics, mouseX, mouseY, partialTick);
@@ -138,6 +162,7 @@ public class SketchBookScreen extends AbstractContainerScreen<SketchBookMenu> {
     @Override
     public void removed() {
         flushTitleToServer();
+        flushSketchTitleToServer();
         super.removed();
         releasePreviewTexture();
         if (this.previewFuture != null) {
@@ -148,15 +173,80 @@ public class SketchBookScreen extends AbstractContainerScreen<SketchBookMenu> {
 
     @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-        if (this.titleBox != null && this.titleBox.isFocused() && this.minecraft != null
+        if (((this.titleBox != null && this.titleBox.isFocused()) || (this.sketchTitleBox != null && this.sketchTitleBox.isFocused())) && this.minecraft != null
             && this.minecraft.options.keyInventory.matches(keyCode, scanCode)) {
             return true;
         }
-        if ((keyCode == 257 || keyCode == 335) && this.titleBox != null && this.titleBox.isFocused()) {
-            flushTitleToServer();
-            return true;
+        if (keyCode == 257 || keyCode == 335) {
+            if (this.titleBox != null && this.titleBox.isFocused()) {
+                flushTitleToServer();
+                return true;
+            }
+            if (this.sketchTitleBox != null && this.sketchTitleBox.isFocused()) {
+                flushSketchTitleToServer();
+                return true;
+            }
         }
         return super.keyPressed(keyCode, scanCode, modifiers);
+    }
+
+    @Override
+    public boolean charTyped(char codePoint, int modifiers) {
+        if (this.sketchTitleBox != null && this.sketchTitleBox.isFocused()) {
+            return this.sketchTitleBox.charTyped(codePoint, modifiers);
+        }
+        return super.charTyped(codePoint, modifiers);
+    }
+
+    @Override
+    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        boolean clicked = super.mouseClicked(mouseX, mouseY, button);
+        if (this.sketchTitleBox != null && this.titleBox != null && this.sketchTitleBox.isFocused()) {
+            this.titleBox.setFocused(false);
+        }
+        if (this.titleBox != null && this.sketchTitleBox != null && this.titleBox.isFocused()) {
+            this.sketchTitleBox.setFocused(false);
+        }
+        return clicked;
+    }
+
+    private void onSketchTitleChanged(String value) {
+        if (this.suppressSketchTitleSync) {
+            return;
+        }
+        String normalized = normalizeTitle(value);
+        if (normalized.equals(this.lastSyncedSketchTitle)) {
+            return;
+        }
+        this.lastSyncedSketchTitle = normalized;
+        PacketDistributor.sendToServer(new RenameSketchInBookPayload(this.menu.containerId, normalized));
+    }
+
+    private void syncSketchTitleFromMenu() {
+        if (this.sketchTitleBox == null || this.sketchTitleBox.isFocused()) {
+            return;
+        }
+        String menuTitle = normalizeTitle(this.menu.getCurrentSketchCustomTitle());
+        String boxTitle = normalizeTitle(this.sketchTitleBox.getValue());
+        if (menuTitle.equals(boxTitle)) {
+            return;
+        }
+        this.suppressSketchTitleSync = true;
+        this.sketchTitleBox.setValue(menuTitle);
+        this.suppressSketchTitleSync = false;
+        this.lastSyncedSketchTitle = menuTitle;
+    }
+
+    private void flushSketchTitleToServer() {
+        if (this.sketchTitleBox == null) {
+            return;
+        }
+        String normalized = normalizeTitle(this.sketchTitleBox.getValue());
+        if (normalized.equals(this.lastSyncedSketchTitle)) {
+            return;
+        }
+        this.lastSyncedSketchTitle = normalized;
+        PacketDistributor.sendToServer(new RenameSketchInBookPayload(this.menu.containerId, normalized));
     }
 
     private void updatePreviewState() {

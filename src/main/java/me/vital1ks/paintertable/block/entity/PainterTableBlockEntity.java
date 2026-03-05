@@ -1,6 +1,7 @@
 package me.vital1ks.paintertable.block.entity;
 
 import me.vital1ks.paintertable.menu.PainterTableMenu;
+import me.vital1ks.paintertable.config.PainterTableConfig;
 import me.vital1ks.paintertable.image.MapPaletteQuantizer;
 import me.vital1ks.paintertable.item.SketchBookData;
 import me.vital1ks.paintertable.registry.ModBlockEntities;
@@ -15,7 +16,6 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.Containers;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Container;
 import net.minecraft.world.ContainerHelper;
 import net.minecraft.world.WorldlyContainer;
@@ -88,7 +88,7 @@ public class PainterTableBlockEntity extends BaseContainerBlockEntity implements
     @Override
     public boolean canPlaceItem(int slot, ItemStack stack) {
         if (slot == EMPTY_MAP_SLOT) {
-            return stack.is(Items.PAPER);
+            return stack.is(ModBlocks.DENSE_PAPER.get());
         }
         if (slot == URL_SLOT) {
             return !this.drawing && (stack.is(ModBlocks.SKETCH.get()) || stack.is(ModBlocks.SKETCH_BOOK.get()));
@@ -118,7 +118,7 @@ public class PainterTableBlockEntity extends BaseContainerBlockEntity implements
         if (slot >= CYAN_SLOT && slot <= BLACK_SLOT) {
             return isAllowedDyeForSlot(slot, stack);
         }
-        return slot == EMPTY_MAP_SLOT && stack.is(Items.PAPER);
+        return slot == EMPTY_MAP_SLOT && stack.is(ModBlocks.DENSE_PAPER.get());
     }
 
     @Override
@@ -333,7 +333,11 @@ public class PainterTableBlockEntity extends BaseContainerBlockEntity implements
         }
 
         if (!hasRequiredDyes(1) || !hasPaperForCurrentMap()) {
-            // Do not advance progress while waiting for missing resources.
+            // If resources were lost mid-map, reset per-map progress for this tile.
+            if (this.drawCurrentMapTicks > 0) {
+                this.drawCurrentMapTicks = 0;
+                return true;
+            }
             return false;
         }
 
@@ -387,40 +391,17 @@ public class PainterTableBlockEntity extends BaseContainerBlockEntity implements
 
         if (this.drawCompletedMaps >= this.drawTotalMaps) {
             clearSketchSelectionOnFinish();
-            notifyFinished(level);
             resetDrawingState();
         }
 
         return true;
     }
 
-    private void notifyFinished(ServerLevel level) {
-        ServerPlayer player = resolveDrawingPlayer(level);
-        if (player != null) {
-            player.displayClientMessage(Component.translatable("message.paintertable.draw_success", this.drawImageLabel), true);
-        }
-    }
-
-    private void notifyDrawResourcesRuntime(ServerLevel level) {
-        ServerPlayer player = resolveDrawingPlayer(level);
-        if (player != null) {
-            player.displayClientMessage(Component.translatable("message.paintertable.not_enough_resources_runtime"), true);
-        }
-    }
-
-    @Nullable
-    private ServerPlayer resolveDrawingPlayer(ServerLevel level) {
-        if (this.drawingPlayer == null || level.getServer() == null) {
-            return null;
-        }
-        return level.getServer().getPlayerList().getPlayer(this.drawingPlayer);
-    }
-
     private static int clampSize(int value) {
         if (value <= 0) {
             return 1;
         }
-        return Math.min(16, value);
+        return Math.min(PainterTableConfig.getMaxPictureSize(), value);
     }
 
     private void consumeDyeFromSlot(int slot, int amount) {
@@ -436,7 +417,7 @@ public class PainterTableBlockEntity extends BaseContainerBlockEntity implements
 
     private boolean consumePaperForCurrentMap() {
         ItemStack paper = this.items.get(EMPTY_MAP_SLOT);
-        if (!paper.is(Items.PAPER) || paper.getCount() <= 0) {
+        if (!paper.is(ModBlocks.DENSE_PAPER.get()) || paper.getCount() <= 0) {
             return false;
         }
         paper.shrink(1);
@@ -449,7 +430,7 @@ public class PainterTableBlockEntity extends BaseContainerBlockEntity implements
 
     private boolean hasPaperForCurrentMap() {
         ItemStack paper = this.items.get(EMPTY_MAP_SLOT);
-        return paper.is(Items.PAPER) && paper.getCount() > 0;
+        return paper.is(ModBlocks.DENSE_PAPER.get()) && paper.getCount() > 0;
     }
 
     private void resetDrawingState() {

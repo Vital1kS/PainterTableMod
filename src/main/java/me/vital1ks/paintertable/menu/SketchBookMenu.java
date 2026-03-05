@@ -4,6 +4,8 @@ import me.vital1ks.paintertable.item.SketchBookData;
 import me.vital1ks.paintertable.registry.ModBlocks;
 import me.vital1ks.paintertable.registry.ModMenus;
 import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.Container;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.player.Inventory;
@@ -182,6 +184,29 @@ public class SketchBookMenu extends AbstractContainerMenu {
         }
         SketchBookData.setCustomTitle(book, title);
         this.owner.getInventory().setChanged();
+    }
+
+    public String getCurrentSketchCustomTitle() {
+        ItemStack sketch = getCurrentPageStack();
+        if (sketch.isEmpty()) {
+            return "";
+        }
+        Component customName = sketch.get(DataComponents.CUSTOM_NAME);
+        return customName == null ? "" : customName.getString().trim();
+    }
+
+    public void renameCurrentSketch(String title) {
+        ItemStack sketch = getCurrentPageStack();
+        if (sketch.isEmpty()) {
+            return;
+        }
+        String normalized = title == null ? "" : title.trim();
+        if (normalized.isEmpty()) {
+            sketch.remove(DataComponents.CUSTOM_NAME);
+        } else {
+            sketch.set(DataComponents.CUSTOM_NAME, Component.literal(normalized));
+        }
+        setCurrentPageStack(sketch);
     }
 
     private ItemStack getCurrentPageStack() {

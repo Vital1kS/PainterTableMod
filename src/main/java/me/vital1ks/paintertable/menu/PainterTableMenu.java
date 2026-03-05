@@ -1,6 +1,7 @@
 package me.vital1ks.paintertable.menu;
 
 import me.vital1ks.paintertable.block.entity.PainterTableBlockEntity;
+import me.vital1ks.paintertable.config.PainterTableConfig;
 import me.vital1ks.paintertable.image.MapArtImageService;
 import me.vital1ks.paintertable.image.MapPaletteQuantizer;
 import me.vital1ks.paintertable.item.SketchBookData;
@@ -26,7 +27,6 @@ import net.minecraft.world.inventory.SimpleContainerData;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
 import net.neoforged.neoforge.registries.DeferredHolder;
 
 import java.awt.image.BufferedImage;
@@ -54,7 +54,6 @@ public class PainterTableMenu extends AbstractContainerMenu {
     private static final int PLAYER_FIRST_SLOT = TABLE_FIRST_SLOT + TABLE_SLOT_COUNT;
 
     private static final int MIN_MAP_SIZE = 1;
-    private static final int MAX_MAP_SIZE = 16;
     private static final Pattern URL_PATTERN = Pattern.compile("(https?://\\S+)");
     private static final int DATA_WIDTH = 0;
     private static final int DATA_HEIGHT = 1;
@@ -128,7 +127,7 @@ public class PainterTableMenu extends AbstractContainerMenu {
         this.addSlot(new Slot(container, PainterTableBlockEntity.EMPTY_MAP_SLOT, 33, 40) {
             @Override
             public boolean mayPlace(ItemStack stack) {
-                return stack.is(Items.PAPER);
+                return stack.is(ModBlocks.DENSE_PAPER.get());
             }
         });
         this.addSlot(new Slot(container, PainterTableBlockEntity.URL_SLOT, 84, 60) {
@@ -359,7 +358,7 @@ public class PainterTableMenu extends AbstractContainerMenu {
     }
 
     private static int wrapSize(int value) {
-        return Math.max(MIN_MAP_SIZE, Math.min(MAX_MAP_SIZE, value));
+        return Math.max(MIN_MAP_SIZE, Math.min(PainterTableConfig.getMaxPictureSize(), value));
     }
 
     private void handleDrawButton(Player player) {
@@ -387,16 +386,11 @@ public class PainterTableMenu extends AbstractContainerMenu {
         int requiredMaps = width * height;
 
         List<Container> nearbyContainers = getNeighborContainers(tableEntity);
-        int totalMaps = countItemInSources(Items.PAPER, PainterTableBlockEntity.EMPTY_MAP_SLOT, nearbyContainers);
+        int totalMaps = countItemInSources(ModBlocks.DENSE_PAPER.get(), PainterTableBlockEntity.EMPTY_MAP_SLOT, nearbyContainers);
         if (!hasRequiredStoredDyes(1) || totalMaps < 1) {
-            player.displayClientMessage(
-                Component.translatable("message.paintertable.not_enough_resources", requiredMaps, requiredMaps, requiredMaps, requiredMaps, requiredMaps),
-                true
-            );
             return;
         }
         if (!output.isEmpty()) {
-            player.displayClientMessage(Component.translatable("message.paintertable.output_not_empty"), true);
             return;
         }
 
@@ -409,11 +403,6 @@ public class PainterTableMenu extends AbstractContainerMenu {
         if ((imageId == null || imageId.isBlank()) && url != null) {
             MapArtImageService.CacheStoreResult cached = MapArtImageService.cacheImageFromUrl(url);
             if (cached.imageId() == null || cached.imageId().isBlank()) {
-                String normalized = cached.normalizedUrl() == null ? url : cached.normalizedUrl();
-                player.displayClientMessage(Component.translatable("message.paintertable.image_load_failed_url", normalized), false);
-                if (cached.error() != null && !cached.error().isBlank()) {
-                    player.displayClientMessage(Component.translatable("message.paintertable.image_load_failed_url_reason", cached.error()), false);
-                }
                 return;
             }
             imageId = cached.imageId();
@@ -433,7 +422,6 @@ public class PainterTableMenu extends AbstractContainerMenu {
             );
             imageLabel = url == null ? imageId : url;
             if (image == null) {
-                player.displayClientMessage(Component.translatable("message.paintertable.image_load_failed_url", imageLabel), false);
                 return;
             }
         } else if (url != null) {
@@ -445,20 +433,14 @@ public class PainterTableMenu extends AbstractContainerMenu {
             imageLabel = remoteResult.normalizedUrl() == null ? url : remoteResult.normalizedUrl();
             image = remoteResult.image();
             if (image == null) {
-                player.displayClientMessage(Component.translatable("message.paintertable.image_load_failed_url", imageLabel), false);
-                if (remoteResult.error() != null && !remoteResult.error().isBlank()) {
-                    player.displayClientMessage(Component.translatable("message.paintertable.image_load_failed_url_reason", remoteResult.error()), false);
-                }
                 return;
             }
             imageId = hashLegacyId(imageLabel);
         } else {
-            player.displayClientMessage(Component.translatable("message.paintertable.url_required"), true);
             return;
         }
 
         if (!tableEntity.startDrawing(image, imageLabel, imageId, width, height, drawOrder, isImproveImageEnabled(), player.getUUID())) {
-            player.displayClientMessage(Component.translatable("message.paintertable.map_create_failed"), true);
             return;
         }
         this.broadcastChanges();
@@ -608,7 +590,7 @@ public class PainterTableMenu extends AbstractContainerMenu {
         if (PainterTableBlockEntity.isAllowedDyeForSlot(PainterTableBlockEntity.BLACK_SLOT, stack)) {
             return TABLE_FIRST_SLOT + PainterTableBlockEntity.BLACK_SLOT;
         }
-        if (stack.is(Items.PAPER)) {
+        if (stack.is(ModBlocks.DENSE_PAPER.get())) {
             return TABLE_FIRST_SLOT + PainterTableBlockEntity.EMPTY_MAP_SLOT;
         }
         if (stack.is(ModBlocks.SKETCH.get()) || stack.is(ModBlocks.SKETCH_BOOK.get())) {

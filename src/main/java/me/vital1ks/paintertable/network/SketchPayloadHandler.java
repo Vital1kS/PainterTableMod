@@ -48,11 +48,6 @@ public final class SketchPayloadHandler {
                 progress -> sendProgress(serverPlayer, payload.requestId(), progress, false, false, "")
             );
             if (cached.imageId() == null || cached.imageId().isBlank()) {
-                String normalized = cached.normalizedUrl() == null ? url : cached.normalizedUrl();
-                player.displayClientMessage(Component.translatable("message.paintertable.image_load_failed_url", normalized), false);
-                if (cached.error() != null && !cached.error().isBlank()) {
-                    player.displayClientMessage(Component.translatable("message.paintertable.image_load_failed_url_reason", cached.error()), false);
-                }
                 sendProgress(serverPlayer, payload.requestId(), 100, true, false, cached.error() == null ? "Download failed" : cached.error());
                 return;
             }

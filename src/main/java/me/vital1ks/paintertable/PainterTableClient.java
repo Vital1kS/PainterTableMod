@@ -1,5 +1,6 @@
 package me.vital1ks.paintertable;
 
+import me.vital1ks.paintertable.item.SketchBookData;
 import me.vital1ks.paintertable.menu.PainterTableScreen;
 import me.vital1ks.paintertable.menu.SketchBookScreen;
 import me.vital1ks.paintertable.registry.ModBlocks;
@@ -14,6 +15,7 @@ import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.entity.player.ItemTooltipEvent;
+import net.minecraft.world.item.ItemStack;
 
 @Mod(value = PainterTable.MODID, dist = Dist.CLIENT)
 public class PainterTableClient {
@@ -28,10 +30,20 @@ public class PainterTableClient {
     }
 
     private static void onItemTooltip(ItemTooltipEvent event) {
-        if (!event.getItemStack().is(ModBlocks.SKETCH.get())) {
+        ItemStack stack = event.getItemStack();
+        if (stack.is(ModBlocks.SKETCH_BOOK.get())) {
+            ItemStack selectedSketch = SketchBookData.getPage(stack, SketchBookData.getCurrentPage(stack));
+            if (!selectedSketch.isEmpty()) {
+                event.getToolTip().add(
+                    Component.translatable("tooltip.paintertable.sketch_book_selected", selectedSketch.getHoverName()).withStyle(ChatFormatting.GRAY)
+                );
+            }
             return;
         }
-        String url = event.getItemStack().get(ModDataComponents.SKETCH_URL);
+        if (!stack.is(ModBlocks.SKETCH.get())) {
+            return;
+        }
+        String url = stack.get(ModDataComponents.SKETCH_URL);
         if (url == null || url.isBlank()) {
             return;
         }

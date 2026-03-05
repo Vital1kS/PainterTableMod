@@ -12,8 +12,8 @@
 
 ## Current gameplay rules (important)
 - URL input item for table: `Sketch` only (not book/quill).
-- Paper is resource for map production (instead of empty maps).
-- Paper is consumed per produced map (not all at start).
+- Dense paper is resource for map production.
+- Dense paper is consumed per produced map (not all at start).
 - Dyes (CMYK) are consumed per produced map (not all at start).
 - If resources run out during drawing, process stops with runtime resource error.
 - Hoppers:
@@ -23,7 +23,7 @@
 ## Items
 - `paintertable:pencil`
   - durability: 64
-  - opens URL input UI when used with paper in other hand
+- opens URL input UI when used with dense paper in other hand
 - `paintertable:sketch`
   - created via UI submit
   - optional display name entered in UI (`CUSTOM_NAME`)

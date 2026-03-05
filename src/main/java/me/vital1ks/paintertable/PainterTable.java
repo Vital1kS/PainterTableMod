@@ -1,5 +1,6 @@
- package me.vital1ks.paintertable;
+package me.vital1ks.paintertable;
 
+import me.vital1ks.paintertable.config.PainterTableConfig;
 import me.vital1ks.paintertable.image.MapArtImageService;
 import me.vital1ks.paintertable.network.SketchDownloadProgressHandler;
 import me.vital1ks.paintertable.network.SketchDownloadProgressPayload;
@@ -7,6 +8,7 @@ import me.vital1ks.paintertable.network.SketchBookPayloadHandler;
 import me.vital1ks.paintertable.network.SketchPayloadHandler;
 import me.vital1ks.paintertable.network.SubmitSketchUrlPayload;
 import me.vital1ks.paintertable.network.RenameSketchBookPayload;
+import me.vital1ks.paintertable.network.RenameSketchInBookPayload;
 import me.vital1ks.paintertable.network.SketchSelectionPayloadHandler;
 import me.vital1ks.paintertable.network.UpdateSketchSelectionPayload;
 import me.vital1ks.paintertable.registry.ModBlockEntities;
@@ -16,7 +18,9 @@ import me.vital1ks.paintertable.registry.ModDataComponents;
 import me.vital1ks.paintertable.registry.ModMenus;
 import me.vital1ks.paintertable.registry.ModRecipes;
 import net.neoforged.bus.api.IEventBus;
+import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.Mod;
+import net.neoforged.fml.config.ModConfig;
 import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.neoforged.neoforge.network.registration.PayloadRegistrar;
@@ -28,7 +32,7 @@ public class PainterTable {
     public static final String MODID = "paintertable";
     public static final Logger LOGGER = LogUtils.getLogger();
 
-    public PainterTable(IEventBus modEventBus) {
+    public PainterTable(IEventBus modEventBus, ModContainer modContainer) {
         ModBlocks.BLOCKS.register(modEventBus);
         ModBlocks.ITEMS.register(modEventBus);
         ModBlockEntities.BLOCK_ENTITIES.register(modEventBus);
@@ -36,6 +40,7 @@ public class PainterTable {
         ModCreativeTabs.CREATIVE_MODE_TABS.register(modEventBus);
         ModDataComponents.DATA_COMPONENTS.register(modEventBus);
         ModRecipes.RECIPE_SERIALIZERS.register(modEventBus);
+        modContainer.registerConfig(ModConfig.Type.COMMON, PainterTableConfig.SPEC);
 
         modEventBus.addListener(this::onCommonSetup);
         modEventBus.addListener(this::onRegisterPayloads);
@@ -57,6 +62,11 @@ public class PainterTable {
             RenameSketchBookPayload.TYPE,
             RenameSketchBookPayload.STREAM_CODEC,
             SketchBookPayloadHandler::handleRenameSketchBook
+        );
+        registrar.playToServer(
+            RenameSketchInBookPayload.TYPE,
+            RenameSketchInBookPayload.STREAM_CODEC,
+            SketchBookPayloadHandler::handleRenameSketchInBook
         );
         registrar.playToClient(
             SketchDownloadProgressPayload.TYPE,

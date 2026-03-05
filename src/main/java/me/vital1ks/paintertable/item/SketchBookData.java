@@ -1,5 +1,6 @@
 package me.vital1ks.paintertable.item;
 
+import me.vital1ks.paintertable.config.PainterTableConfig;
 import me.vital1ks.paintertable.registry.ModBlocks;
 import me.vital1ks.paintertable.registry.ModDataComponents;
 import net.minecraft.core.NonNullList;
@@ -13,9 +14,11 @@ import java.util.ArrayList;
 import java.util.List;
 
 public final class SketchBookData {
-    public static final int MAX_PAGES = 128;
-
     private SketchBookData() {
+    }
+
+    public static int getMaxPages() {
+        return PainterTableConfig.getMaxSketchBookPages();
     }
 
     public static List<ItemStack> readPages(ItemStack book) {
@@ -24,7 +27,7 @@ public final class SketchBookData {
         }
         ItemContainerContents contents = book.getOrDefault(DataComponents.CONTAINER, ItemContainerContents.EMPTY);
         List<ItemStack> pages = new ArrayList<>();
-        int slots = Math.min(MAX_PAGES, contents.getSlots());
+        int slots = Math.min(getMaxPages(), contents.getSlots());
         for (int i = 0; i < slots; i++) {
             ItemStack stack = contents.getStackInSlot(i);
             if (stack.is(ModBlocks.SKETCH.get()) && !stack.isEmpty()) {
@@ -101,7 +104,7 @@ public final class SketchBookData {
             return false;
         }
         List<ItemStack> pages = readPages(book);
-        if (pages.size() >= MAX_PAGES) {
+        if (pages.size() >= getMaxPages()) {
             return false;
         }
         pages.add(sketch.copyWithCount(1));
@@ -127,7 +130,7 @@ public final class SketchBookData {
             return;
         }
         if (pageIndex >= pages.size()) {
-            if (pages.size() >= MAX_PAGES) {
+            if (pages.size() >= getMaxPages()) {
                 return;
             }
             pages.add(sketchOrEmpty.copyWithCount(1));
@@ -143,7 +146,7 @@ public final class SketchBookData {
             updateDisplayName(book);
             return;
         }
-        NonNullList<ItemStack> out = NonNullList.withSize(Math.min(MAX_PAGES, pages.size()), ItemStack.EMPTY);
+        NonNullList<ItemStack> out = NonNullList.withSize(Math.min(getMaxPages(), pages.size()), ItemStack.EMPTY);
         for (int i = 0; i < out.size(); i++) {
             ItemStack stack = pages.get(i);
             out.set(i, stack.is(ModBlocks.SKETCH.get()) ? stack.copyWithCount(1) : ItemStack.EMPTY);
