@@ -142,7 +142,6 @@ public class PainterTableScreen extends AbstractContainerScreen<PainterTableMenu
         int previewPanelX = x + 149;
         int previewPanelY = y + 9;
 
-        guiGraphics.fill(x - 4, y - 4, x + this.imageWidth + 4, y + this.imageHeight + 4, 0xAA101318);
         guiGraphics.blit(CONTAINER_TEXTURE, x, y, 0, 0, this.imageWidth, this.imageHeight);
         renderDrawProgress(guiGraphics, x + PROGRESS_X, y + PROGRESS_Y);
 
@@ -463,8 +462,6 @@ public class PainterTableScreen extends AbstractContainerScreen<PainterTableMenu
         BufferedImage out = new BufferedImage(canvasWidth, canvasHeight, BufferedImage.TYPE_INT_ARGB);
         Graphics2D g = out.createGraphics();
         g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);
-        g.setColor(new java.awt.Color(0x161A20));
-        g.fillRect(0, 0, canvasWidth, canvasHeight);
 
         double scale = Math.min(canvasWidth / (double) srcW, canvasHeight / (double) srcH);
         int dstW = Math.max(1, (int) Math.round(srcW * scale));
