@@ -13,6 +13,7 @@ import net.minecraft.Util;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -36,6 +37,7 @@ import java.util.function.IntSupplier;
 
 public class PainterTableScreen extends AbstractContainerScreen<PainterTableMenu> {
     private static final ResourceLocation CONTAINER_TEXTURE = ResourceLocation.fromNamespaceAndPath(PainterTable.MODID, "textures/gui/painter_table.png");
+    private static final ResourceLocation PREVIEW_TEXTURE_ID = ResourceLocation.fromNamespaceAndPath(PainterTable.MODID, "dynamic/paintertable_preview");
     private static final int PREVIEW_PANEL_W = 96;
     private static final int PREVIEW_PANEL_H = 96;
     private static final int PREVIEW_INNER_W = 96;
@@ -142,7 +144,7 @@ public class PainterTableScreen extends AbstractContainerScreen<PainterTableMenu
         int previewPanelX = x + 149;
         int previewPanelY = y + 9;
 
-        guiGraphics.blit(CONTAINER_TEXTURE, x, y, 0, 0, this.imageWidth, this.imageHeight);
+        guiGraphics.blit(RenderType::guiTextured, CONTAINER_TEXTURE, x, y, 0.0F, 0.0F, this.imageWidth, this.imageHeight, 256, 256);
         renderDrawProgress(guiGraphics, x + PROGRESS_X, y + PROGRESS_Y);
 
         renderPreviewTexture(guiGraphics, previewPanelX, previewPanelY);
@@ -266,18 +268,14 @@ public class PainterTableScreen extends AbstractContainerScreen<PainterTableMenu
         for (int y = 0; y < data.height(); y++) {
             for (int x = 0; x < data.width(); x++) {
                 int argb = data.argb()[idx++];
-                int a = (argb >>> 24) & 0xFF;
-                int r = (argb >>> 16) & 0xFF;
-                int g = (argb >>> 8) & 0xFF;
-                int b = argb & 0xFF;
-                int abgr = (a << 24) | (b << 16) | (g << 8) | r;
-                image.setPixelRGBA(x, y, abgr);
+                image.setPixel(x, y, argb);
             }
         }
 
         this.previewTexture = new DynamicTexture(image);
         this.previewTexture.setFilter(false, false);
-        this.previewTextureId = this.minecraft.getTextureManager().register("paintertable_preview", this.previewTexture);
+        this.minecraft.getTextureManager().register(PREVIEW_TEXTURE_ID, this.previewTexture);
+        this.previewTextureId = PREVIEW_TEXTURE_ID;
         this.previewWidth = data.width();
         this.previewHeight = data.height();
         this.previewSrcX = data.srcX();
@@ -306,7 +304,18 @@ public class PainterTableScreen extends AbstractContainerScreen<PainterTableMenu
         guiGraphics.pose().pushPose();
         guiGraphics.pose().translate(drawX, drawY, 0.0F);
         guiGraphics.pose().scale(drawW / (float) Math.max(1, this.previewSrcW), drawH / (float) Math.max(1, this.previewSrcH), 1.0F);
-        guiGraphics.blit(this.previewTextureId, 0, 0, this.previewSrcX, this.previewSrcY, this.previewSrcW, this.previewSrcH, this.previewWidth, this.previewHeight);
+        guiGraphics.blit(
+            RenderType::guiTextured,
+            this.previewTextureId,
+            0,
+            0,
+            (float) this.previewSrcX,
+            (float) this.previewSrcY,
+            this.previewSrcW,
+            this.previewSrcH,
+            this.previewWidth,
+            this.previewHeight
+        );
         guiGraphics.pose().popPose();
 
         if (this.menu.isDrawing()) {
@@ -449,7 +458,7 @@ public class PainterTableScreen extends AbstractContainerScreen<PainterTableMenu
         float progress = Math.max(0.0F, Math.min(1.0F, this.menu.getDrawCurrentMapTicks() / (float) PainterTableBlockEntity.getDrawTotalTicks()));
         int fill = Math.max(0, Math.min(PROGRESS_W, (int) Math.ceil(progress * PROGRESS_W)));
         if (fill > 0) {
-            guiGraphics.blit(CONTAINER_TEXTURE, x, y, PROGRESS_U, PROGRESS_V, fill, PROGRESS_H);
+            guiGraphics.blit(RenderType::guiTextured, CONTAINER_TEXTURE, x, y, (float) PROGRESS_U, (float) PROGRESS_V, fill, PROGRESS_H, 256, 256);
         }
     }
 
@@ -530,8 +539,30 @@ public class PainterTableScreen extends AbstractContainerScreen<PainterTableMenu
                 buttonU = GUI_BUTTON_U_HOVER;
             }
 
-            guiGraphics.blit(CONTAINER_TEXTURE, this.getX(), this.getY(), buttonU, GUI_BUTTON_TEX_Y, GUI_BUTTON_SIZE, GUI_BUTTON_SIZE);
-            guiGraphics.blit(CONTAINER_TEXTURE, this.getX(), this.getY(), this.iconUSupplier.getAsInt(), GUI_BUTTON_TEX_Y, GUI_BUTTON_SIZE, GUI_BUTTON_SIZE);
+            guiGraphics.blit(
+                RenderType::guiTextured,
+                CONTAINER_TEXTURE,
+                this.getX(),
+                this.getY(),
+                (float) buttonU,
+                (float) GUI_BUTTON_TEX_Y,
+                GUI_BUTTON_SIZE,
+                GUI_BUTTON_SIZE,
+                256,
+                256
+            );
+            guiGraphics.blit(
+                RenderType::guiTextured,
+                CONTAINER_TEXTURE,
+                this.getX(),
+                this.getY(),
+                (float) this.iconUSupplier.getAsInt(),
+                (float) GUI_BUTTON_TEX_Y,
+                GUI_BUTTON_SIZE,
+                GUI_BUTTON_SIZE,
+                256,
+                256
+            );
         }
 
         @Override

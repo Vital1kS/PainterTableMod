@@ -7,9 +7,7 @@
     "PPP"
   ],
   "key": {
-    "P": {
-      "item": "minecraft:paper"
-    }
+    "P": "minecraft:paper"
   },
   "result": {
     "id": "paintertable:dense_paper",

@@ -4,7 +4,7 @@ import me.vital1ks.paintertable.menu.SketchBookMenu;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.InteractionResultHolder;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
@@ -17,7 +17,7 @@ public class SketchBookItem extends Item {
     }
 
     @Override
-    public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
+    public InteractionResult use(Level level, Player player, InteractionHand hand) {
         ItemStack stack = player.getItemInHand(hand);
         SketchBookData.setCurrentPage(stack, SketchBookData.getCurrentPage(stack));
         if (!level.isClientSide && player instanceof ServerPlayer serverPlayer) {
@@ -29,6 +29,6 @@ public class SketchBookItem extends Item {
                 buffer -> buffer.writeEnum(hand)
             );
         }
-        return InteractionResultHolder.sidedSuccess(stack, level.isClientSide);
+        return level.isClientSide ? InteractionResult.SUCCESS : InteractionResult.CONSUME;
     }
 }

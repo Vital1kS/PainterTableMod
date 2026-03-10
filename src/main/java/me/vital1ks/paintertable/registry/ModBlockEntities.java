@@ -12,7 +12,7 @@ public final class ModBlockEntities {
 
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<PainterTableBlockEntity>> PAINTER_TABLE = BLOCK_ENTITIES.register(
         "painter_table",
-        () -> BlockEntityType.Builder.of(PainterTableBlockEntity::new, ModBlocks.PAINTER_TABLE.get()).build(null)
+        () -> new BlockEntityType<>(PainterTableBlockEntity::new, ModBlocks.PAINTER_TABLE.get())
     );
 
     private ModBlockEntities() {

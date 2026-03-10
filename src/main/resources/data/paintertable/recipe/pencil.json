@@ -6,12 +6,8 @@
     "W"
   ],
   "key": {
-    "C": {
-      "tag": "minecraft:coals"
-    },
-    "W": {
-      "tag": "minecraft:logs"
-    }
+    "C": "#minecraft:coals",
+    "W": "#minecraft:logs"
   },
   "result": {
     "id": "paintertable:pencil",

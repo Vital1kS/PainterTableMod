@@ -7,27 +7,13 @@
     "MTK"
   ],
   "key": {
-    "C": {
-      "item": "minecraft:cyan_dye"
-    },
-    "Y": {
-      "item": "minecraft:yellow_dye"
-    },
-    "K": {
-      "item": "minecraft:black_dye"
-    },
-    "M": {
-      "item": "minecraft:magenta_dye"
-    },
-    "P": {
-      "item": "minecraft:paper"
-    },
-    "T": {
-      "item": "minecraft:crafting_table"
-    },
-    "#": {
-      "item": "minecraft:map"
-    }
+    "C": "minecraft:cyan_dye",
+    "Y": "minecraft:yellow_dye",
+    "K": "minecraft:black_dye",
+    "M": "minecraft:magenta_dye",
+    "P": "minecraft:paper",
+    "T": "minecraft:crafting_table",
+    "#": "minecraft:map"
   },
   "result": {
     "id": "paintertable:painter_table",

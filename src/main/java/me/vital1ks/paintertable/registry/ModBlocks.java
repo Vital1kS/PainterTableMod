@@ -17,35 +17,30 @@ public final class ModBlocks {
     public static final DeferredRegister.Blocks BLOCKS = DeferredRegister.createBlocks(PainterTable.MODID);
     public static final DeferredRegister.Items ITEMS = DeferredRegister.createItems(PainterTable.MODID);
 
-    public static final DeferredBlock<Block> PAINTER_TABLE = BLOCKS.register(
+    public static final DeferredBlock<Block> PAINTER_TABLE = BLOCKS.registerBlock(
         "painter_table",
-        () -> new PainterTableBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.CRAFTING_TABLE))
+        PainterTableBlock::new,
+        BlockBehaviour.Properties.ofFullCopy(Blocks.CRAFTING_TABLE)
     );
 
-    public static final DeferredItem<Item> PAINTER_TABLE_ITEM = ITEMS.register(
-        "painter_table",
-        () -> new BlockItem(PAINTER_TABLE.get(), new Item.Properties())
-    );
+    public static final DeferredItem<BlockItem> PAINTER_TABLE_ITEM = ITEMS.registerSimpleBlockItem(PAINTER_TABLE);
 
-    public static final DeferredItem<Item> PENCIL = ITEMS.register(
+    public static final DeferredItem<PencilItem> PENCIL = ITEMS.registerItem(
         "pencil",
-        () -> new PencilItem(new Item.Properties().durability(64))
+        properties -> new PencilItem(properties.durability(64))
     );
 
-    public static final DeferredItem<Item> SKETCH = ITEMS.register(
+    public static final DeferredItem<Item> SKETCH = ITEMS.registerItem(
         "sketch",
-        () -> new Item(new Item.Properties().stacksTo(1))
+        properties -> new Item(properties.stacksTo(1))
     );
 
-    public static final DeferredItem<Item> SKETCH_BOOK = ITEMS.register(
+    public static final DeferredItem<SketchBookItem> SKETCH_BOOK = ITEMS.registerItem(
         "sketch_book",
-        () -> new SketchBookItem(new Item.Properties().stacksTo(1))
+        properties -> new SketchBookItem(properties.stacksTo(1))
     );
 
-    public static final DeferredItem<Item> DENSE_PAPER = ITEMS.register(
-        "dense_paper",
-        () -> new Item(new Item.Properties())
-    );
+    public static final DeferredItem<Item> DENSE_PAPER = ITEMS.registerSimpleItem("dense_paper");
 
     private ModBlocks() {
     }

@@ -48,13 +48,12 @@ public class CreateSketchBookRecipe extends CustomRecipe {
         return remaining;
     }
 
-    @Override
     public boolean canCraftInDimensions(int width, int height) {
         return width * height >= 5;
     }
 
     @Override
-    public RecipeSerializer<?> getSerializer() {
+    public RecipeSerializer<? extends CustomRecipe> getSerializer() {
         return ModRecipes.CREATE_SKETCH_BOOK.get();
     }
 

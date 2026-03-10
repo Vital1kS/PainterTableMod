@@ -3,10 +3,9 @@ package me.vital1ks.paintertable.item;
 import me.vital1ks.paintertable.client.ClientSketchUi;
 import me.vital1ks.paintertable.registry.ModBlocks;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.InteractionResultHolder;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 
 public class PencilItem extends Item {
@@ -15,18 +14,17 @@ public class PencilItem extends Item {
     }
 
     @Override
-    public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
-        ItemStack usedStack = player.getItemInHand(hand);
+    public InteractionResult use(Level level, Player player, InteractionHand hand) {
         InteractionHand otherHand = hand == InteractionHand.MAIN_HAND ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND;
         if (!player.getItemInHand(otherHand).is(ModBlocks.DENSE_PAPER.get())) {
-            return InteractionResultHolder.pass(usedStack);
+            return InteractionResult.PASS;
         }
 
         if (level.isClientSide) {
             ClientSketchUi.open(hand);
-            return InteractionResultHolder.success(usedStack);
+            return InteractionResult.SUCCESS;
         }
 
-        return InteractionResultHolder.consume(usedStack);
+        return InteractionResult.CONSUME;
     }
 }

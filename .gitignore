@@ -32,3 +32,8 @@ polymer
 *.tmp
 *.temp
 *~
+
+# dotfiles / dotdirs
+.*
+!.gitignore
+!.gitattributes

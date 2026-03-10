@@ -10,6 +10,7 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.inventory.PageButton;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -29,6 +30,7 @@ import java.util.concurrent.CompletableFuture;
 
 public class SketchBookScreen extends AbstractContainerScreen<SketchBookMenu> {
     private static final ResourceLocation BOOK_TEXTURE = ResourceLocation.withDefaultNamespace("textures/gui/book.png");
+    private static final ResourceLocation PREVIEW_TEXTURE_ID = ResourceLocation.fromNamespaceAndPath(PainterTable.MODID, "dynamic/sketch_book_preview");
     private static final int TITLE_FIELD_X = 37;
     private static final int TITLE_FIELD_WIDTH = 108;
     private static final int PREVIEW_W = 90;
@@ -136,7 +138,7 @@ public class SketchBookScreen extends AbstractContainerScreen<SketchBookMenu> {
         int x = this.leftPos;
         int y = this.topPos;
         int previewX = x + (this.imageWidth - PREVIEW_W) / 2;
-        guiGraphics.blit(BOOK_TEXTURE, x, y, 0, 0, this.imageWidth, this.imageHeight, 256, 256);
+        guiGraphics.blit(RenderType::guiTextured, BOOK_TEXTURE, x, y, 0.0F, 0.0F, this.imageWidth, this.imageHeight, 256, 256);
         guiGraphics.fill(previewX, y + 49, previewX + PREVIEW_W, y + 49 + PREVIEW_H, 0xFF161A20);
         renderPreview(guiGraphics, previewX, y + 49);
     }
@@ -332,17 +334,13 @@ public class SketchBookScreen extends AbstractContainerScreen<SketchBookMenu> {
         for (int y = 0; y < data.height(); y++) {
             for (int x = 0; x < data.width(); x++) {
                 int argb = data.argb()[idx++];
-                int a = (argb >>> 24) & 0xFF;
-                int r = (argb >>> 16) & 0xFF;
-                int g = (argb >>> 8) & 0xFF;
-                int b = argb & 0xFF;
-                int abgr = (a << 24) | (b << 16) | (g << 8) | r;
-                image.setPixelRGBA(x, y, abgr);
+                image.setPixel(x, y, argb);
             }
         }
         this.previewTexture = new DynamicTexture(image);
         this.previewTexture.setFilter(false, false);
-        this.previewTextureId = this.minecraft.getTextureManager().register("sketch_book_preview", this.previewTexture);
+        this.minecraft.getTextureManager().register(PREVIEW_TEXTURE_ID, this.previewTexture);
+        this.previewTextureId = PREVIEW_TEXTURE_ID;
         this.previewWidth = data.width();
         this.previewHeight = data.height();
         this.previewSrcX = data.srcX();
@@ -366,7 +364,18 @@ public class SketchBookScreen extends AbstractContainerScreen<SketchBookMenu> {
         guiGraphics.pose().pushPose();
         guiGraphics.pose().translate(drawX, drawY, 0.0F);
         guiGraphics.pose().scale(drawW / (float) Math.max(1, this.previewSrcW), drawH / (float) Math.max(1, this.previewSrcH), 1.0F);
-        guiGraphics.blit(this.previewTextureId, 0, 0, this.previewSrcX, this.previewSrcY, this.previewSrcW, this.previewSrcH, this.previewWidth, this.previewHeight);
+        guiGraphics.blit(
+            RenderType::guiTextured,
+            this.previewTextureId,
+            0,
+            0,
+            (float) this.previewSrcX,
+            (float) this.previewSrcY,
+            this.previewSrcW,
+            this.previewSrcH,
+            this.previewWidth,
+            this.previewHeight
+        );
         guiGraphics.pose().popPose();
         guiGraphics.disableScissor();
         guiGraphics.fill(drawX, drawY, drawX + drawW, drawY + 1, PREVIEW_GRID_COLOR);
